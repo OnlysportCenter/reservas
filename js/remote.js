@@ -215,7 +215,9 @@
       for (const o of db[t] || []) {
         const row = toDB(t, o); const j = JSON.stringify(row);
         now.set(o.id, j);
-        if (snap.get(o.id) !== j) changed.push(row);
+        // La unión de la ficha con la cuenta del socio (auth_id) la hace solo el servidor al entrar.
+        // Si el panel la enviara, podría borrarla con un dato viejo justo cuando el socio acaba de entrar.
+        if (snap.get(o.id) !== j) { if (t === 'users') delete row.auth_id; changed.push(row); }
       }
       for (let i = 0; i < changed.length; i += 500) {
         const { error } = await sb.from(TABLES[t].db).upsert(changed.slice(i, i + 500));

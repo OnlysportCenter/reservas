@@ -1519,7 +1519,7 @@ function openPlanForm(id) {
 const actions = {
   'login-as': d => login(d.id),
   logout: () => logout(),
-  nav: d => { state.view = d.v; if (d.v === 'c-book' || d.v === 'a-agenda') state.date = dateKey(new Date()); closeModal(); render(); window.scrollTo(0, 0); },
+  nav: d => { if (state.view !== d.v) state.search = ''; state.view = d.v; if (d.v === 'c-book' || d.v === 'a-agenda') state.date = dateKey(new Date()); closeModal(); render(); window.scrollTo(0, 0); },
   'nav-more': () => openNavMore(),
   'reload-page': () => location.reload(),
   'nav-go': d => actions.nav(d),
