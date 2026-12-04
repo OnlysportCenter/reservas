@@ -393,12 +393,45 @@ const weeklyLimitFor = u => isWeekly(u) ? 0 : ((u.weeklyLimit ?? db.settings.wee
 function weekAllowance(u, d) { return (getPlan(u.planId)?.perWeek || 0) + weekExtra(u, d); }
 function weekLeft(u, d) { return Math.max(0, weekAllowance(u, d) - weekCount(u.id, d)); }
 
+// ---------- Penalización por faltas ----------
+// Socios con turno fijo: si la semana anterior tienen N o más «No vino» (marcados por el centro),
+// esa semana no pueden cambiarse ni apuntarse a otras clases (sí quitarse y volver a las suyas).
+// Cancelar tarde NO cuenta como falta. N = ajuste noshowPenalty (0 = desactivado, por defecto 3).
+const penaltyLimit = () => { const n = db.settings.noshowPenalty; return n === undefined || n === null ? 3 : Number(n) || 0; };
+const hasFixedTurn = userId => db.schedule.some(t => (t.members || []).includes(userId));
+const waiverKey = d => 'perdon:' + weekKeyOf(d);
+function noshowsInWeek(userId, d) {
+  const ws = weekStart(d), we = addDays(ws, 7);
+  return db.bookings.filter(b => b.userId === userId && b.status === 'noshow').filter(b => {
+    const s = getSession(b.sessionId); if (!s || s.cancelled) return false;
+    const x = parseKey(s.date); return x >= ws && x < we;
+  }).length;
+}
+// ¿Está penalizado en la semana de la fecha d? Devuelve el nº de faltas de la semana anterior o 0.
+function penaltyFor(u, d) {
+  const lim = penaltyLimit();
+  if (!u || !lim || u.isPlaceholder || !hasFixedTurn(u.id)) return 0;
+  if ((u.weekExtras || {})[waiverKey(d)]) return 0;
+  const n = noshowsInWeek(u.id, addDays(weekStart(d), -7));
+  return n >= lim ? n : 0;
+}
+const penaltyMsg = (n, d) => `Esta semana no puedes cambiarte ni apuntarte a otras clases: tuviste ${n} faltas sin avisar la semana del ${fmtDateShort(weekKeyOf(addDays(weekStart(d), -7)))}. Tus clases fijas siguen reservadas.`;
+// La clase es de uno de sus turnos fijos (siempre puede volver a la suya)
+const isOwnTurnSession = (userId, s) => !!(s.templateId && (getSlot(s.templateId)?.members || []).includes(userId));
+function waivePenalty(userId, d, on = true) {
+  const u = getUser(userId); u.weekExtras = u.weekExtras || {};
+  if (on) u.weekExtras[waiverKey(d)] = 1; else delete u.weekExtras[waiverKey(d)];
+  saveDB();
+}
+
 // ¿Puede este cliente gastar una clase en esta sesión concreta?
 function canUseFor(u, s) {
   if (u.isPlaceholder) return { ok: true };   // comodín: sin límites semanales ni de un día
   const ps = planStatus(u);
   if (!ps.ok) return ps;
   const d = parseKey(s.date);
+  const pen = isOwnTurnSession(u.id, s) ? 0 : penaltyFor(u, d);
+  if (pen) return { ok: false, msg: penaltyMsg(pen, d), penalty: true };
   if (isWeekly(u)) {
     if (weekLeft(u, d) <= 0) return { ok: false, msg: `Ya tienes tus ${weekAllowance(u, d)} clases de la semana del ${fmtDateShort(weekKeyOf(d))}. Si quieres cambiarte, quítate primero de otra clase de esa semana.` };
   } else {
@@ -523,6 +556,8 @@ function book(userId, sessionId) {
   if (s.cancelled) return { ok: false, msg: 'Esta clase ha sido cancelada.' };
   if (!isVisibleToClients(s)) return { ok: false, msg: 'Esta clase todavía no está disponible.' };
   if (sessionStart(s) <= new Date()) return { ok: false, msg: 'Esta clase ya ha empezado.' };
+  const pen = isOwnTurnSession(userId, s) ? 0 : penaltyFor(u, parseKey(s.date));
+  if (pen) return { ok: false, msg: penaltyMsg(pen, parseKey(s.date)) };
   const cu = canUseFor(u, s);
   // Lista de espera: clase completa, o el cliente ya tiene sus clases (semana completa / clase ese día).
   // En el segundo caso no gasta clase ni entra hasta que se quite de una de las suyas.

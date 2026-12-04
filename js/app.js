@@ -284,6 +284,8 @@ function viewClientBook() {
     ${!ps.ok ? `<div class="card" style="background:${ps.blocked ? 'var(--danger-bg)' : 'var(--warn-bg)'};border-color:transparent;margin-bottom:12px">${ps.blocked ? '🔒 ' : ''}${esc(ps.msg)}</div>` : ''}
     ${(() => { const w = db.bookings.filter(b => b.userId === u.id && b.status === 'waitlist' && sessionStart(getSession(b.sessionId)) > now).length;
       return w ? `<div class="card small" style="background:var(--warn-bg);border-color:transparent;margin-bottom:12px">⏳ Estás en lista de espera en <b>${w}</b> ${w === 1 ? 'clase' : 'clases'}. Entrarás en la primera que se libere${isWeekly(u) ? ' y, si con ella completas tus clases de la semana, te quitaremos de las demás' : ''}.</div>` : ''; })()}
+    ${(() => { const d = parseKey(state.date), n = penaltyFor(u, d);
+      return n ? `<div class="card small" style="background:var(--danger-bg);border-color:transparent;margin-bottom:12px">⛔ ${esc(penaltyMsg(n, d))}<br>Si no puedes venir a una de tus clases, quítate igualmente para dejar el hueco.</div>` : ''; })()}
     ${dayStrip(0, ahead)}
     ${dayTitle(state.date)}
     <div class="stack">
@@ -302,6 +304,7 @@ function viewClientBook() {
         }
         else if (started) act = '<span class="pill">Finalizada</span>';
         else if (ps.blocked) act = '<span class="pill">Bloqueado</span>';
+        else if (!isOwnTurnSession(u.id, s) && penaltyFor(u, parseKey(s.date))) act = '<span class="pill warn">⛔ Penalizado</span>';
         else if (full) act = db.settings.waitlistEnabled ? `<button class="btn btn-big btn-wait" data-a="book" data-id="${s.id}">Lista de espera</button>` : '';
         else if (ps.ok && !canUseFor(u, s).ok) {
           // ya tiene sus clases (semana completa u otra clase ese día): puede esperar aquí sin gastar clase
@@ -395,6 +398,7 @@ function viewProfile() {
       · ${esc(publishDescription())}<br>
       ${db.settings.onePerDay ? '· Como máximo una clase al día.<br>' : ''}
       · Tus clases de grupo te las reserva el centro. Si vas a faltar, quítate para dejar la plaza libre.<br>
+      ${penaltyLimit() && hasFixedTurn(u.id) ? `· Si faltas ${penaltyLimit()} o más veces en una semana sin quitarte de la clase, la semana siguiente no podrás cambiarte a otras clases (tus clases fijas se mantienen). Cancelar tarde no cuenta como falta.<br>` : ''}
       · Puedes cambiarte a otra clase con plazas libres, o apuntarte a la lista de espera de varias clases: solo cuenta la primera en la que entres, y si ya no te quedan clases te quitamos de las demás.<br>
       ${weeklyLimitFor(u) ? `· Puedes reservar como máximo ${weeklyLimitFor(u)} clases por semana.<br>` : ''}
       · Cancela con al menos ${db.settings.cancelHours} h de antelación para recuperar la clase.<br>
@@ -1083,6 +1087,23 @@ document.addEventListener('change', e => {
   if (e.target.dataset?.change === 'bulk-group-time') { state.bgTime = e.target.value; openBulkGroup(); }
 });
 
+// Aviso de penalización por faltas en la ficha del socio (esta semana y la siguiente)
+function penaltyCard(c) {
+  const lim = penaltyLimit();
+  if (!lim || c.isPlaceholder || !hasFixedTurn(c.id)) return '';
+  const today = new Date(), next = addDays(weekStart(today), 7);
+  const rows = [[today, 'Esta semana'], [next, 'La semana que viene']].map(([d, label]) => {
+    const n = noshowsInWeek(c.id, addDays(weekStart(d), -7));
+    if (n < lim) return '';
+    const waived = !!(c.weekExtras || {})[waiverKey(d)];
+    return `<div class="row between wrap" style="gap:8px">
+      <div><b style="color:var(--danger)">⛔ ${label} ${waived ? 'tenía penalización (perdonada)' : 'está penalizado'}</b>
+        <div class="small">${n} faltas sin avisar la semana del ${fmtDateShort(weekKeyOf(addDays(weekStart(d), -7)))}: no puede cambiarse ni apuntarse a otras clases (mantiene sus clases fijas).</div></div>
+      <button class="btn ${waived ? '' : 'ok'}" data-a="penalty-waive" data-id="${c.id}" data-d="${weekKeyOf(d)}" data-on="${waived ? '' : '1'}">${waived ? 'Volver a aplicar' : 'Quitar penalización'}</button></div>`;
+  }).join('');
+  return rows ? `<div class="card" style="background:var(--danger-bg);border-color:transparent;margin-bottom:12px">${rows}</div>` : '';
+}
+
 function openClient(id) {
   if (getUser(id)?.isPlaceholder) return openPlaceholder(getUser(id));
   const c = getUser(id), p = getPlan(c.planId), ps = planStatus(c);
@@ -1110,6 +1131,7 @@ function openClient(id) {
     ${c.blocked ? `<div class="card row between wrap" style="background:var(--danger-bg);border-color:transparent;margin-bottom:12px">
         <div><b style="color:var(--danger)">🔒 Bloqueado</b><div class="small">${esc(c.blockedReason || 'Sin motivo')}</div></div>
         <button class="btn ok" data-a="client-unblock" data-id="${c.id}">Desbloquear</button></div>` : ''}
+    ${penaltyCard(c)}
     ${c.paymentDue ? `<div class="card row between wrap" style="background:var(--warn-bg);border-color:transparent;margin-bottom:12px">
         <div><b>💶 Cuota de ${monthName(c.paymentMonth)} pendiente</b>
           <div class="small">${c.paymentAnswer === 'stay' ? '✅ Ha respondido que <b>sigue</b>' : c.paymentAnswer === 'leave' ? '👋 Ha respondido que <b>se da de baja</b>' : '⏳ Todavía no ha respondido'}${c.paymentAnsweredAt ? ` · ${fmtAgo(c.paymentAnsweredAt)}` : ''}</div></div>
@@ -1448,6 +1470,9 @@ function viewAdminSettings() {
         <div class="field"><label>Máximo en lista de espera</label><input name="waitlistMax" type="number" min="1" max="50" value="${s.waitlistMax}"></div>
       </div>
       <label class="check"><input type="checkbox" name="onePerDay" ${s.onePerDay ? 'checked' : ''}> Máximo una clase al día por cliente</label>
+      <div class="field"><label>⛔ Penalizar faltas (solo socios con turno fijo)</label>
+        <select name="noshowPenalty">${[0, 2, 3, 4, 5].map(n => `<option value="${n}" ${penaltyLimit() === n ? 'selected' : ''}>${n ? `Con ${n} o más «No vino» en una semana, la siguiente no pueden cambiarse de clase` : 'No penalizar'}</option>`).join('')}</select>
+        <div class="muted small">Solo cuentan las faltas que marcas tú con «✗ No vino». Cancelar tarde no cuenta. Siguen teniendo sus clases fijas y pueden quitarse. Puedes quitar la penalización desde la ficha del socio.</div></div>
       <label class="check silent-check"><input type="checkbox" name="quietMode" ${s.quietMode ? 'checked' : ''}> 🔕 <span><b>No avisar a nadie</b> (ni por correo ni en la app), pase lo que pase<br><span class="muted small">Para cuando estás probando o reorganizando. No sale ningún aviso: ni al apuntar o quitar, ni al cancelar, ni de lista de espera, recordatorios o cuotas. Solo se envía lo que mandas tú a propósito (la invitación a la app).</span></span></label>
       <label class="check silent-check"><input type="checkbox" name="silentAdminAdd" ${s.silentAdminAdd ? 'checked' : ''}> 🔕 <span><b>No avisar a ningún usuario (ni por correo ni en la app) cuando soy yo quien les apunta en las clases</b><br><span class="muted small">Útil si vas apuntando a la gente de uno en uno y no quieres llenarles el correo. Los avisos de lista de espera, cancelaciones y cuotas siguen funcionando.</span></span></label>
       <div class="field"><label>Días que aparecen en la app de los socios</label>
@@ -1519,6 +1544,7 @@ function openPlanForm(id) {
 const actions = {
   'login-as': d => login(d.id),
   logout: () => logout(),
+  'penalty-waive': d => { waivePenalty(d.id, parseKey(d.d), !!d.on); toast(d.on ? 'Penalización quitada para esa semana.' : 'Penalización aplicada de nuevo.'); openClient(d.id); },
   nav: d => { if (state.view !== d.v) state.search = ''; state.view = d.v; if (d.v === 'c-book' || d.v === 'a-agenda') state.date = dateKey(new Date()); closeModal(); render(); window.scrollTo(0, 0); },
   'nav-more': () => openNavMore(),
   'reload-page': () => location.reload(),
@@ -1948,7 +1974,7 @@ const forms = {
       bookWindowDays: Number(f.get('bookWindowDays')), cancelHours: Number(f.get('cancelHours')),
       reminderHours: Number(f.get('reminderHours')), waitlistMax: Number(f.get('waitlistMax')), waitlistEnabled: f.get('waitlistEnabled') === 'on',
       publishMode: f.get('publishMode'), publishWeekday: Number(f.get('publishWeekday')), publishTime: f.get('publishTime') || '20:00',
-      weeklyLimit: Number(f.get('weeklyLimit')), emailOnPromote: f.get('emailOnPromote') === 'on', onePerDay: f.get('onePerDay') === 'on', silentAdminAdd: f.get('silentAdminAdd') === 'on', quietMode: f.get('quietMode') === 'on',
+      weeklyLimit: Number(f.get('weeklyLimit')), emailOnPromote: f.get('emailOnPromote') === 'on', onePerDay: f.get('onePerDay') === 'on', noshowPenalty: Number(f.get('noshowPenalty')), silentAdminAdd: f.get('silentAdminAdd') === 'on', quietMode: f.get('quietMode') === 'on',
       hiddenWeekdays: [0, 1, 2, 3, 4, 5, 6].filter(w => !f.getAll('showDay').map(Number).includes(w)),
       autoMonthlyDue: f.get('autoMonthlyDue') === 'on', autoMonthlyDay: Math.min(28, Math.max(1, Number(f.get('autoMonthlyDay')) || 1)), autoMonthlyEmail: f.get('autoMonthlyEmail') === 'on',
     });
