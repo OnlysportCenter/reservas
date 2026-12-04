@@ -41,7 +41,7 @@ function applyBrand(b = brand()) {
   root.style.setProperty('--nav-accent', luminance(b.primary) < 0.06 ? '#FFFFFF' : (luminance(b.primary) < 0.12 ? mix(b.primary, '#FFFFFF', 0.45) : b.primary));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0E0E0D');
   const fav = document.querySelector('link[rel="icon"]');
-  if (fav) fav.href = b.logo || 'icons/icon-192.png';
+  if (fav) fav.href = b.logo || 'icons/icon-192.png?v=2';
   if (db?.settings?.centerName) document.title = db.settings.centerName;
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (effectiveTheme(brand()) === 'auto') applyBrand(); });
