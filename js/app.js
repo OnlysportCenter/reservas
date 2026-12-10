@@ -222,6 +222,11 @@ function spotsInfo(s) {
   if (f <= 0) return '<div class="spots full">Completa</div>';
   return `<div class="spots ${f <= 2 ? 'few' : ''}"><b class="spots-n">${f}</b> ${f === 1 ? 'plaza libre' : 'plazas libres'}</div>`;
 }
+// Barrita de lo llena que está la clase (app del socio), con el color de la clase; roja si está completa
+function fillBar(s) {
+  const pct = s.capacity ? Math.min(100, Math.round((s.capacity - Math.max(0, freeSpots(s))) / s.capacity * 100)) : 0;
+  return `<div class="fill-bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div>`;
+}
 // Etiqueta de clases disponibles (semana del día seleccionado para tarifas semanales)
 function weekInfo(u) {
   const d = parseKey(state.date);
@@ -278,6 +283,7 @@ function viewClientBook() {
   const ps = planStatus(u);
   const now = new Date();
   return `
+    <div class="hello">${now.getHours() < 14 ? 'Buenos días' : now.getHours() < 21 ? 'Buenas tardes' : 'Buenas noches'}, <em>${esc((u.name || '').trim().split(/\s+/)[0])}</em><small>Reserva tu próxima clase</small></div>
     <div class="page-title"><h1>Reservar clase</h1>
       <div class="row">${weekInfo(u)}</div></div>
     ${paymentBanner(u)}
@@ -314,7 +320,7 @@ function viewClientBook() {
         else act = `<button class="btn btn-big primary" data-a="book" data-id="${s.id}">Reservar</button>`;
         return `<div class="card session client-session ${s.cancelled ? 'cancelled' : ''} ${b?.status === 'booked' && !s.cancelled ? 'is-booked' : ''}" style="--c:${sessionColor(s)}">
           <div class="time"><div class="t">${s.time}</div><div class="d">${s.duration} min</div></div>
-          <div class="info"><div class="name">${esc(ct.name)} ${pvtTag(s)}</div>${s.cancelled ? '' : spotsInfo(s)}</div>
+          <div class="info"><div class="name">${esc(ct.name)} ${pvtTag(s)}</div>${s.cancelled ? '' : spotsInfo(s) + fillBar(s)}</div>
           ${extra ? `<div class="session-extra">${extra}</div>` : ''}
           ${workoutBlock(s)}
           ${act ? `<div class="act">${act}</div>` : ''}</div>`;

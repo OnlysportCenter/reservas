@@ -736,3 +736,12 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 .turn-dbox button.on { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
 .turn-dbox button:not(.on):not(.na) { background: var(--surface); color: var(--muted); }
 .td-cap input { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; }
+
+/* App del socio: saludo y barrita de ocupación (con el color de cada clase) */
+.hello { font-family: var(--f-display); font-size: 24px; font-weight: 700; line-height: 1.2; margin: 6px 0 2px; letter-spacing: -.01em; }
+.hello em { font-style: normal; color: inherit; }
+.hello small { display: block; font-family: var(--f-body); font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 3px; letter-spacing: 0; }
+.shell.client .hello + .page-title h1 { font-size: 18px; }
+.fill-bar { height: 5px; max-width: 180px; margin-top: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.fill-bar i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+.fill-bar i.full { background: var(--danger); }
