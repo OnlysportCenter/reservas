@@ -102,6 +102,16 @@ conexión (sale «No hemos podido conectar · Reintentar»).
 sigue esperando; en cuanto se quita de otra clase entra solo si hay hueco. El servidor repasa además
 todas las listas cada 15 minutos.
 
+**Móviles, permiso de WhatsApp y anular clases (rama avisos-anulacion):**
+- Clientes › 📱 Móviles: móviles normalizados a +34, alta a mano e importación desde los contactos del
+  iPhone (.vcf). El archivo se lee solo en el navegador y no se sube a ningún sitio.
+- Ficha del socio: móvil y casilla «Acepta avisos por WhatsApp» (con fecha). Opcional en el perfil del socio.
+- Agenda › 📵 Anular clases: varias clases de un día con un mensaje libre. Antes de confirmar se ve a quién
+  le llega y por dónde (WhatsApp si tiene móvil y permiso; si no, correo; siempre aviso en la app).
+- WhatsApp apagado por defecto (Ajustes › Avisos por WhatsApp), con modo prueba. El envío lo hace una
+  función del servidor con el token como secreto; nunca en la app ni en este repositorio.
+- Necesita una actualización de la base de datos; sin ella, lo nuevo de WhatsApp queda oculto y el resto funciona.
+
 ## Modo servidor (Supabase + GitHub Pages + Gmail)
 - Si `js/config.js` tiene la dirección y la clave pública de Supabase, la app usa el servidor:
   clientes entran con un código de 6 cifras al email; el administrador con email y contraseña.

@@ -395,6 +395,7 @@ function viewProfile() {
     </div>
     ${groupsOf(u.id).length ? `<div class="section-h">Mis grupos fijos</div>
     <div class="card list" style="margin-bottom:12px">${groupsOf(u.id).map(t => `<div class="list-item"><span class="swatch" style="--c:${slotColor(t)}"></span><div class="grow">${esc(slotLabel(t))}</div></div>`).join('')}</div>` : ''}
+    ${waProfileCard(u)}
     <div class="grid-stats" style="grid-template-columns:1fr 1fr">
       <div class="card stat"><div class="v">${monthCount}</div><div class="l">Clases este mes</div></div>
       <div class="card stat"><div class="v">${total}</div><div class="l">Asistencias totales</div></div>
@@ -428,7 +429,8 @@ async function downloadMyData(userId = state.userId) {
   const data = {
     descargado: new Date().toISOString(), centro: db.settings.centerName,
     'mis datos': { nombre: u.name, email: u.email, telefono: u.phone, alta: u.createdAt, tarifa: getPlan(u.planId)?.name || null, activo: u.active, bloqueado: !!u.blocked,
-      'cuota del mes': u.paymentDue ? 'pendiente' : 'al día', 'respuesta a la cuota': u.paymentAnswer || null },
+      'cuota del mes': u.paymentDue ? 'pendiente' : 'al día', 'respuesta a la cuota': u.paymentAnswer || null,
+      'avisos por WhatsApp': u.whatsappOptin ? { acepta: true, desde: u.whatsappOptinAt || null } : { acepta: false, baja: u.whatsappOptoutAt || null } },
     'mis grupos fijos': groupsOf(u.id).map(slotLabel),
     'mis reservas': db.bookings.filter(b => b.userId === u.id).map(b => { const s = getSession(b.sessionId); return { clase: s ? classLabel(s) : b.sessionId, estado: b.status, reservada: b.createdAt }; }),
     'mis pagos': pays.map(p => ({ mes: p.month, estado: p.status === 'absent' ? 'no vino ese mes' : 'pagado', fecha: p.paidAt, forma: p.method, importe: p.total })),
@@ -618,6 +620,7 @@ function viewAdminAgenda() {
   const list = all.filter(s => !isDup(s)), dups = all.filter(isDup);
   return `
     <div class="page-title"><h1>Agenda</h1><div class="row wrap">
+      <button class="btn danger" data-a="cancel-classes" data-d="${state.date}">📵 Anular clases</button>
       <button class="btn" data-a="holiday" data-d="${state.date}">🎉 Día festivo</button>
       <button class="btn primary" data-a="extra-session">${icon('plus', 'width="18" height="18"')}Clase extra</button></div></div>
     ${dayStrip(-7, db.settings.bookWindowDays + 7)}
@@ -957,6 +960,7 @@ function viewAdminClientsList(tabs = '') {
     <div class="page-title"><h1>Clientes <span class="muted" style="font-size:15px">(${realClients().length})</span></h1><div class="row wrap">
       <button class="btn" data-a="select-mode">${selMode ? 'Terminar selección' : '☑️ Seleccionar'}</button>
       <button class="btn" data-a="import">⬆️ Importar</button>
+      <button class="btn" data-a="phones-open" title="Móviles de los socios e importación desde los contactos del iPhone">📱 Móviles</button>
       <button class="btn" data-a="clients-export" title="Descargar la lista de clientes en Excel o copiar sus correos">⬇️ Descargar</button>
       <button class="btn" data-a="ph-new" title="Usuario sin correo para reservar plazas tú mismo">🃏 Comodín</button>
       <button class="btn primary" data-a="client-edit">${icon('plus', 'width="18" height="18"')}Nuevo</button></div></div>
@@ -1168,6 +1172,7 @@ function openClient(id) {
       <div class="grow">${esc(getClassType(s.classTypeId).name)}<div class="muted small">${fmtDateShort(s.date)} · ${s.time}</div></div>
       <span class="pill ${attendStatus(b) === 'attended' ? 'ok' : b.status === 'noshow' ? 'danger' : ''}">${{ booked: 'Reservada', waitlist: 'En espera', attended: '✓ Asistió', noshow: '✗ No vino' }[attendStatus(b)]}</span></div>`).join('') : '<div class="empty">Sin reservas.</div>'}</div>
     </div><div class="cl-side">
+    ${waClientCard(c)}
     <div class="grid-stats" style="grid-template-columns:1fr 1fr;margin:4px 0 12px">
       <div class="card stat"><div class="v">${attended}</div><div class="l">Asistencias</div></div>
       <div class="card stat"><div class="v">${noshow}</div><div class="l">Faltas</div></div></div>
@@ -1218,7 +1223,7 @@ function openClientForm(id, prefill = null, prospectId = '') {
     <form data-form="client" data-id="${id || ''}" data-prospect="${prospectId}">
       <div class="field"><label>Nombre y apellidos</label><input name="name" required value="${esc(c.name)}"></div>
       <div class="field"><label>Email</label><input name="email" type="email" required value="${esc(c.email)}"></div>
-      <div class="field"><label>Teléfono</label><input name="phone" value="${esc(c.phone)}"></div>
+      <div class="field"><label>Móvil</label><input name="phone" inputmode="tel" placeholder="600 000 000" value="${esc(normPhone(c.phone) ? fmtPhone(c.phone) : c.phone)}"><div class="muted small">Se guarda con el prefijo +34.</div></div>
       ${!id ? `<div class="field"><label>Tarifa inicial (opcional)</label><select name="planId"><option value="">Sin tarifa</option>${db.plans.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>` : ''}
       <div class="modal-actions"><button type="button" class="btn" data-a="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>
     </form>`);
@@ -1498,6 +1503,7 @@ function viewAdminSettings() {
     </form>
     <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Correos enviados</h1><button class="btn sm" data-a="emails">Ver bandeja (${db.emails.length})</button></div>
     <p class="muted small" style="margin-top:-8px">${window.SERVER ? 'Los correos se envían desde tu Gmail en menos de un minuto. Aquí ves los de los últimos 30 días.' : 'En el prototipo los correos no salen de verdad: se guardan aquí para que veas qué recibiría cada cliente.'}</p>
+    ${waSettingsHTML()}
     <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Tarifas</h1><button class="btn primary sm" data-a="plan-edit">${icon('plus', 'width="16" height="16"')}Nueva tarifa</button></div>
     <div class="card list">${db.plans.map(p => `<div class="list-item clickable" data-a="plan-edit" data-id="${p.id}">
       <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${planDesc(p)} · cuota mensual</div></div>
@@ -1904,7 +1910,9 @@ const forms = {
   },
   client: (f, form) => {
     const id = form.dataset.id || null;
-    const data = { name: f.get('name').trim(), email: f.get('email').trim(), phone: f.get('phone').trim() };
+    const phone = normPhone(f.get('phone'));
+    if (phone === null) return toast('El móvil no es válido: 9 cifras que empiecen por 6 o 7, o el número con su prefijo (+33…). Déjalo vacío si no lo tienes.', 'err');
+    const data = { name: f.get('name').trim(), email: f.get('email').trim(), phone };
     if (id) data.id = id;
     const r = saveClient(data);
     if (!r.ok) return toast(r.msg, 'err');

@@ -68,6 +68,26 @@
   };
   const ORDER = ['plans', 'classTypes', 'schedule', 'users', 'sessions', 'bookings', 'announcements', 'notifications', 'emails', 'prospects', 'payments', 'cashMoves', 'exercises', 'workouts', 'ptClients', 'ptSessions', 'importLogs'];
   const TS = new Set(['members.invited_at', 'import_logs.at', 'pt_clients.health_consent_at',  'cash_moves.created_at', 'workouts.created_at', 'exercises.created_at', 'pt_clients.created_at', 'pt_sessions.created_at','bookings.created_at', 'announcements.date', 'notifications.date', 'emails.date', 'emails.sent_at', 'members.payment_answered_at', 'prospects.created_at', 'payments.created_at']);
+  // Avisos por WhatsApp (6-avisos-whatsapp.sql). Solo se usan si la base de datos ya los tiene:
+  // así la app sigue funcionando igual mientras no se aplique la actualización.
+  window.WA_DB = false;
+  function enableWaTables() {
+    if (window.WA_DB) return;
+    Object.assign(TABLES.users.cols, { whatsapp_optin: false, whatsapp_optin_at: null, whatsapp_optin_source: '', whatsapp_optout_at: null });
+    TABLES.classCancellations = { db: 'class_cancellations', cols: { id: null, at: NOW, date: null, session_ids: [], labels: '', message: '', counts: {} } };
+    TABLES.waMessages = { db: 'whatsapp_messages', cols: { id: null, cancellation_id: null, user_id: null, to_phone: '', template: '', params: [], body: '', test: false, status: 'queued', created_at: NOW, sent_at: null, provider_msg_id: null, error: null, fallback_done: false } };
+    ORDER.push('classCancellations', 'waMessages');
+    ['members.whatsapp_optin_at', 'members.whatsapp_optout_at', 'class_cancellations.at', 'whatsapp_messages.created_at', 'whatsapp_messages.sent_at'].forEach(k => TS.add(k));
+    window.WA_DB = true;
+  }
+  const waSince = () => addDays(new Date(), -90).toISOString();
+  async function loadWaRows() {
+    const [cc, wm] = await Promise.all([
+      fetchAll(() => sb.from('class_cancellations').select('*').gte('at', waSince()).order('id')),
+      fetchAll(() => sb.from('whatsapp_messages').select('*').gte('created_at', waSince()).order('id')),
+    ]);
+    return { classCancellations: cc, waMessages: wm };
+  }
   const toCamel = s => s === 'to_email' ? 'to' : s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
   const toJS = (t, row) => {
     const o = {};
@@ -132,6 +152,11 @@
     ]);
     bookings.forEach(b => delete b.sessions);
     const raw = { plans, classTypes: cts, schedule: sched, users: members, sessions, bookings, announcements: anns, notifications: notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs };
+    // ¿Está aplicada la actualización de WhatsApp? (columnas en members y las dos tablas nuevas)
+    if (members.some(m => 'whatsapp_optin' in m)) {
+      try { Object.assign(raw, await loadWaRows()); enableWaTables(); }
+      catch (e) { console.warn('Avisos por WhatsApp: faltan tablas en el servidor', e); }
+    }
     applyLoaded(settings, raw);
   }
   // El socio solo descarga lo que usa: las clases que puede ver (desde el lunes de esta semana hasta
@@ -278,6 +303,32 @@
     const { error } = await sb.rpc('delete_notification', { nid: id });
     if (error) toast(error.message, 'err');
     await reload();
+  };
+  // WhatsApp: el envío lo hace la función «enviar-whatsapp» (cada minuto con la tarea programada).
+  // Tras anular clases se le da un toque para que no espere al minuto. Si falla, no pasa nada: lo hará la tarea.
+  window.kickWhatsapp = function () {
+    if (role !== 'admin' || !window.WA_DB) return;
+    enqueue(async () => {
+      await flushNow();
+      try { await sb.functions.invoke('enviar-whatsapp', { body: {} }); } catch (e) { console.warn('enviar-whatsapp', e); }
+    });
+  };
+  window.refreshWaLog = async function () {
+    if (role !== 'admin' || !window.WA_DB) return;
+    await enqueue(async () => {
+      await flushNow();
+      const raw = await loadWaRows();
+      for (const t of ['classCancellations', 'waMessages']) {
+        db[t] = raw[t].map(r => toJS(t, r));
+        snapshot[t] = new Map(db[t].map(o => [o.id, JSON.stringify(toDB(t, o))]));
+      }
+    });
+  };
+  // El socio marca o quita el permiso desde su perfil (solo si el centro lo ha activado en Ajustes)
+  window.setMyWhatsapp = async function (on, phone) {
+    const { data, error } = await sb.rpc('set_my_whatsapp', { on_: !!on, ph: phone || '' });
+    await reload();
+    return error ? { ok: false, msg: error.message } : data;
   };
   // Bandeja de correos: antes de abrirla se trae el estado real (enviado / pendiente / error)
   const _openEmails = window.openEmails;
