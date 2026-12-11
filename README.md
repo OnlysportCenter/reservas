@@ -112,6 +112,15 @@ todas las listas cada 15 minutos.
   función del servidor con el token como secreto; nunca en la app ni en este repositorio.
 - Necesita una actualización de la base de datos; sin ella, lo nuevo de WhatsApp queda oculto y el resto funciona.
 
+**Notificaciones push (rama notificaciones-push):**
+- Los avisos de la app (clase anulada con su motivo, plaza desde la lista de espera, te hemos apuntado…) salen
+  también en la pantalla del móvil. Ajustes › «Notificaciones push» (apagado por defecto; recordatorios aparte).
+- El socio las activa con un botón en «Reservar» y las quita en su perfil. En iPhone solo funcionan con la app
+  añadida a la pantalla de inicio (iOS 16.4 o posterior): si no lo está, se le explica cómo.
+- «Anular clases» enseña quién lo recibe además por push. Ajustes › «Enviarme una prueba».
+- Lo manda la función del servidor «enviar-push» (Web Push con VAPID). En `js/push.js` solo va la clave PÚBLICA.
+- Necesita la actualización 7 de la base de datos; sin ella no se ve nada nuevo y todo funciona igual.
+
 ## Modo servidor (Supabase + GitHub Pages + Gmail)
 - Si `js/config.js` tiene la dirección y la clave pública de Supabase, la app usa el servidor:
   clientes entran con un código de 6 cifras al email; el administrador con email y contraseña.
@@ -125,7 +134,7 @@ todas las listas cada 15 minutos.
 ## Limitaciones del prototipo
 - Los datos se guardan en el navegador (cada dispositivo ve los suyos). Para que
   clientes y administrador compartan datos hace falta un servidor/base de datos.
-- No hay contraseñas todavía. Las notificaciones son dentro de la app (no push al móvil).
+- No hay contraseñas todavía. Las notificaciones push necesitan el servidor (actualización 7 y la función enviar-push).
 
 Toda la lógica de datos está en `js/store.js` para poder cambiarla por un servidor real
 sin rehacer las pantallas.

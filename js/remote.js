@@ -80,6 +80,52 @@
     ['members.whatsapp_optin_at', 'members.whatsapp_optout_at', 'class_cancellations.at', 'whatsapp_messages.created_at', 'whatsapp_messages.sent_at'].forEach(k => TS.add(k));
     window.WA_DB = true;
   }
+  // Notificaciones push (7-notificaciones-push.sql). Igual que WhatsApp: solo si la base de datos ya las tiene.
+  window.PUSH_DB = false;
+  async function detectPush() {
+    const { error } = await sb.from('push_subscriptions').select('id').limit(1);
+    window.PUSH_DB = !error;
+    if (error) console.info('Notificaciones push: aún no están en el servidor');
+    return !error;
+  }
+  // El administrador ve qué socios tienen algún móvil con push (para la vista previa de «Anular clases»)
+  async function loadPushSubs() {
+    try {
+      const rows = await fetchAll(() => sb.from('push_subscriptions').select('id, member_id, user_agent, last_ok_at, created_at').order('id'));
+      db.pushSubs = rows.map(r => ({ id: r.id, userId: r.member_id, ua: r.user_agent, lastOkAt: r.last_ok_at, createdAt: r.created_at }));
+      window.PUSH_DB = true;
+    } catch (e) { window.PUSH_DB = false; db.pushSubs = []; }
+  }
+  const pushLive = () => window.PUSH_DB && !!db?.settings?.pushEnabled;
+  // Da un toque a la función para que mande ya lo que haya en cola (si no, lo hace la tarea cada minuto)
+  function kickPush() {
+    if (!pushLive()) return;
+    sb.functions.invoke('enviar-push', { body: {} }).catch(e => console.warn('enviar-push', e));
+  }
+  window.kickPush = kickPush;
+  window.savePushSub = async function (s) {
+    const { data, error } = await sb.rpc('save_push_subscription', { ep: s.endpoint, k: s.p256dh, a: s.auth, ua: s.ua || '' });
+    if (role === 'admin') await loadPushSubs();
+    return error ? { ok: false, msg: error.message } : (data || { ok: true });
+  };
+  window.deletePushSub = async function (endpoint) {
+    const { error } = await sb.rpc('delete_push_subscription', { ep: endpoint });
+    if (role === 'admin') await loadPushSubs();
+    return error ? { ok: false, msg: error.message } : { ok: true };
+  };
+  window.testPush = async function () {
+    if (role !== 'admin' || !window.PUSH_DB) return { ok: false, msg: 'No disponible' };
+    try {
+      const { data, error } = await sb.functions.invoke('enviar-push', { body: { test: true } });
+      if (error) return { ok: false, msg: error.message };
+      return data && data.error ? { ok: false, msg: data.error } : { ok: true };
+    } catch (e) { return { ok: false, msg: e.message || String(e) }; }
+  };
+  window.loadPushLog = async function () {
+    if (role !== 'admin' || !window.PUSH_DB) return [];
+    const rows = await fetchAll(() => sb.from('push_messages').select('*').gte('created_at', addDays(new Date(), -7).toISOString()).order('created_at', { ascending: false }).limit(200));
+    return rows.map(r => ({ id: r.id, userId: r.user_id, body: r.body, tag: r.tag, status: r.status, devices: r.devices, error: r.error, createdAt: r.created_at }));
+  };
   const waSince = () => addDays(new Date(), -90).toISOString();
   async function loadWaRows() {
     const [cc, wm] = await Promise.all([
@@ -158,6 +204,7 @@
       catch (e) { console.warn('Avisos por WhatsApp: faltan tablas en el servidor', e); }
     }
     applyLoaded(settings, raw);
+    await loadPushSubs();
   }
   // El socio solo descarga lo que usa: las clases que puede ver (desde el lunes de esta semana hasta
   // donde llega la antelación), su historial reciente, su ficha, sus grupos y los últimos avisos.
@@ -233,6 +280,7 @@
     }
     // altas y cambios (en orden, para respetar las relaciones entre tablas)
     const deletes = [];
+    let newNotifs = false;
     for (const t of ORDER) {
       const snap = snapshot[t] || new Map();
       const now = new Map();
@@ -248,6 +296,8 @@
         const { error } = await sb.from(TABLES[t].db).upsert(changed.slice(i, i + 500));
         if (error) throw error;
       }
+      // avisos nuevos para los socios: el servidor los pone en la cola de push (disparador)
+      if (t === 'notifications' && changed.some(r => !snap.has(r.id))) newNotifs = true;
       const gone = [...snap.keys()].filter(id => !now.has(id));
       if (gone.length) deletes.push([t, gone]);
       snapshot[t] = now;
@@ -259,6 +309,7 @@
         if (error) throw error;
       }
     }
+    if (newNotifs) kickPush();
   }
 
   // ---------- Sustituir funciones de la capa de datos ----------
@@ -278,11 +329,13 @@
   // Acciones de los clientes: las hace el servidor
   window.book = async function (userId, sessionId) {
     const { data, error } = await sb.rpc('book_session', { sid: sessionId });
+    if (!error) kickPush();
     await reload();
     return error ? { ok: false, msg: error.message } : data;
   };
   window.cancelBooking = async function (bookingId) {
     const { data, error } = await sb.rpc('cancel_booking', { bid: bookingId });
+    if (!error) kickPush();
     await reload();
     return error ? { ok: false, msg: error.message } : data;
   };
@@ -449,6 +502,7 @@
     state.userId = data.id;
     $('#app').innerHTML = '<div class="login"><div class="card" style="text-align:center">Cargando…</div></div>';
     await (role === 'admin' ? loadAdmin() : loadClient());
+    if (role !== 'admin') { try { await detectPush(); } catch (e) { window.PUSH_DB = false; } }
     applyBrand();
     state.view = role === 'admin' ? 'a-today' : 'c-book';
     state.date = dateKey(new Date());
@@ -505,6 +559,7 @@
 
   window.logout = async function () {
     await enqueue(flushNow);
+    if (window.PUSH_DB && typeof window.pushOnLogout === 'function') await window.pushOnLogout();
     if (channel) sb.removeChannel(channel);
     await sb.auth.signOut();
     role = null; state.userId = null; closeModal();

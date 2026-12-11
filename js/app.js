@@ -130,6 +130,7 @@ function render() {
           return `<button class="nav-more ${cur ? 'active' : ''}" data-a="nav-more" aria-label="Más secciones">${icon(cur ? cur[1] : 'menu')}<span>${cur ? cur[2] : 'Más'}</span></button>`; })() : ''}</nav>
     </div>`;
   ADMIN_NAV = nav;
+  window.pushAfterRender?.(u);   // notificaciones push (js/push.js)
 }
 // En el móvil el administrador ve 4 secciones abajo y el resto en «Más» (en el PC, todas en la barra lateral)
 const ADMIN_MAIN = ['a-today', 'a-agenda', 'a-clients', 'a-pay'];
@@ -287,6 +288,7 @@ function viewClientBook() {
     <div class="page-title"><h1>Reservar clase</h1>
       <div class="row">${weekInfo(u)}</div></div>
     ${paymentBanner(u)}
+    ${window.pushAskCard?.(u) || ''}
     ${!ps.ok ? `<div class="card" style="background:${ps.blocked ? 'var(--danger-bg)' : 'var(--warn-bg)'};border-color:transparent;margin-bottom:12px">${ps.blocked ? '🔒 ' : ''}${esc(ps.msg)}</div>` : ''}
     ${(() => { const w = db.bookings.filter(b => b.userId === u.id && b.status === 'waitlist' && sessionStart(getSession(b.sessionId)) > now).length;
       return w ? `<div class="card small" style="background:var(--warn-bg);border-color:transparent;margin-bottom:12px">⏳ Estás en lista de espera en <b>${w}</b> ${w === 1 ? 'clase' : 'clases'}. Entrarás en la primera que se libere${isWeekly(u) ? ' y, si con ella completas tus clases de la semana, te quitaremos de las demás' : ''}.</div>` : ''; })()}
@@ -395,6 +397,7 @@ function viewProfile() {
     </div>
     ${groupsOf(u.id).length ? `<div class="section-h">Mis grupos fijos</div>
     <div class="card list" style="margin-bottom:12px">${groupsOf(u.id).map(t => `<div class="list-item"><span class="swatch" style="--c:${slotColor(t)}"></span><div class="grow">${esc(slotLabel(t))}</div></div>`).join('')}</div>` : ''}
+    ${window.pushProfileCard?.(u) || ''}
     ${waProfileCard(u)}
     <div class="grid-stats" style="grid-template-columns:1fr 1fr">
       <div class="card stat"><div class="v">${monthCount}</div><div class="l">Clases este mes</div></div>
@@ -1504,6 +1507,7 @@ function viewAdminSettings() {
     <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Correos enviados</h1><button class="btn sm" data-a="emails">Ver bandeja (${db.emails.length})</button></div>
     <p class="muted small" style="margin-top:-8px">${window.SERVER ? 'Los correos se envían desde tu Gmail en menos de un minuto. Aquí ves los de los últimos 30 días.' : 'En el prototipo los correos no salen de verdad: se guardan aquí para que veas qué recibiría cada cliente.'}</p>
     ${waSettingsHTML()}
+    ${window.pushSettingsHTML?.() || ''}
     <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Tarifas</h1><button class="btn primary sm" data-a="plan-edit">${icon('plus', 'width="16" height="16"')}Nueva tarifa</button></div>
     <div class="card list">${db.plans.map(p => `<div class="list-item clickable" data-a="plan-edit" data-id="${p.id}">
       <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${planDesc(p)} · cuota mensual</div></div>
