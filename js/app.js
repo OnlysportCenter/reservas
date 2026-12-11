@@ -1555,7 +1555,8 @@ const actions = {
   'nav-more': () => openNavMore(),
   'reload-page': () => location.reload(),
   'nav-go': d => actions.nav(d),
-  day: d => { state.date = d.k; render(); },
+  // Al elegir un día, la tira de días se queda donde estaba (no vuelve al principio)
+  day: d => { const sl = document.querySelector('.daystrip')?.scrollLeft; state.date = d.k; render(); const ns = document.querySelector('.daystrip'); if (ns && sl) ns.scrollLeft = sl; },
   close: () => closeModal(),
   bg: (d, el, e) => { if (e.target === el) closeModal(); },
   notifs: () => { document.querySelector('.notif-banner')?.remove(); openNotifications(); render(); },
