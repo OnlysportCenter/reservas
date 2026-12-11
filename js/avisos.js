@@ -272,6 +272,10 @@ function cancelChannel(u) {
   if (u.email && !u.emailInvalid) return 'email';
   return 'app';
 }
+// ¿Le llegará además una notificación push? (js/push.js; si no está cargado o no está activado, no)
+const pushReadyHere = () => typeof pushReady === 'function' && pushReady();
+const pushOnHere = () => typeof pushOn === 'function' && pushOn();
+const pushFor = u => pushOnHere() && typeof hasPush === 'function' && hasPush(u.id);
 const CH_LABEL = { whatsapp: ['💬 WhatsApp + app', 'ok'], email: ['✉️ Correo + app', ''], app: ['🔔 Solo en la app (sin correo)', 'warn'] };
 // «lunes 14 de diciembre a las 19:30 y 20:30»
 function whenText(sessions) {
@@ -307,15 +311,18 @@ function cancelPreviewHTML() {
   const rec = cancelRecipients(ids);
   const n = ch => rec.filter(r => r.channel === ch).length;
   const quiet = quietMode();
+  const nPush = rec.filter(r => pushFor(r.u)).length;
   return `<div class="section-h">A quién le llega (${rec.length})</div>
     ${quiet ? '<div class="quiet-note">🔕 <b>No avisar a nadie</b> está activado: se anulan las clases pero no se avisa a nadie.</div>' : `
     <p class="small" style="margin:0 0 8px">${n('whatsapp') ? `💬 <b>${n('whatsapp')}</b> por WhatsApp · ` : ''}✉️ <b>${n('email')}</b> por correo${n('app') ? ` · 🔔 <b>${n('app')}</b> solo en la app` : ''}. Todos lo ven también en la app.</p>
     ${!waReady() ? '<p class="muted small" style="margin:-4px 0 8px">WhatsApp: aún no está activado en el servidor. Se avisa por correo y en la app.</p>'
       : !db.settings.whatsappEnabled ? '<p class="muted small" style="margin:-4px 0 8px">💬 WhatsApp está <b>desactivado</b> (Ajustes): se avisa por correo y en la app.</p>'
-      : waTest() ? '<p class="small" style="margin:-4px 0 8px;color:var(--warn)">🧪 WhatsApp en <b>modo prueba</b>: a los socios les llega por correo y a tu número 1 WhatsApp de prueba.</p>' : ''}`}
+      : waTest() ? '<p class="small" style="margin:-4px 0 8px;color:var(--warn)">🧪 WhatsApp en <b>modo prueba</b>: a los socios les llega por correo y a tu número 1 WhatsApp de prueba.</p>' : ''}
+    ${!pushReadyHere() ? '' : pushOnHere() ? `<p class="small" style="margin:-4px 0 8px">📲 <b>${nPush}</b> de ${rec.length} ${nPush === 1 ? 'lo recibe' : 'lo reciben'} además como <b>notificación push</b> en el móvil${nPush < rec.length ? ' (los demás no las han activado)' : ''}.</p>`
+      : '<p class="muted small" style="margin:-4px 0 8px">📲 Notificaciones push <b>desactivadas</b> (Ajustes).</p>'}`}
     <div class="card list cc-rec" style="max-height:300px;overflow:auto">${rec.map(r => `<div class="list-item"><div class="grow" style="min-width:0"><div class="ellipsis"><b>${esc(r.u.name)}</b>${r.waitlist ? ' <span class="muted small">(lista de espera)</span>' : ''}</div>
       <div class="muted small">${r.sessions.map(s => s.time).join(', ')}${r.channel === 'whatsapp' ? ' · ' + esc(fmtPhone(r.u.phone)) : r.channel === 'email' ? ' · ' + esc(r.u.email) : ''}</div></div>
-      ${quiet ? '' : `<span class="pill ${CH_LABEL[r.channel][1]}">${CH_LABEL[r.channel][0]}</span>`}</div>`).join('') || '<div class="empty">No hay nadie apuntado.</div>'}</div>
+      ${quiet ? '' : `<div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${CH_LABEL[r.channel][1]}">${CH_LABEL[r.channel][0]}</span>${pushFor(r.u) ? '<span class="pill ok" title="Le llega también a la pantalla del móvil">📲 Push</span>' : ''}</div>`}</div>`).join('') || '<div class="empty">No hay nadie apuntado.</div>'}</div>
     <p class="muted small">Se les devuelve la clase. Si te equivocas, abre cada clase en la Agenda y pulsa «Reactivar clase».</p>
     <div class="modal-actions"><button class="btn" data-a="close">Volver</button>
       <button class="btn danger" data-a="cc-ok">Anular ${ids.length} ${ids.length === 1 ? 'clase' : 'clases'}${!quiet && rec.length ? ' y avisar' : ''}</button></div>`;
