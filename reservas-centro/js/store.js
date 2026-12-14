@@ -853,7 +853,7 @@ const monthName = key => { const [y, m] = (key || monthKey()).split('-').map(Num
 function markPaymentDue(userId, { email = false, app = true } = {}) {
   const u = getUser(userId);
   u.paymentDue = true; u.paymentMonth = monthKey(); u.paymentAnswer = null; u.paymentAnsweredAt = null;
-  const txt = `Tu cuota de ${monthName(u.paymentMonth)} está pendiente de pago (se paga del 1 al 5 de cada mes). Entra en la app y dinos si sigues con nosotros.`;
+  const txt = `Tu cuota de ${monthName(u.paymentMonth)} está pendiente de pago. Entra en la app y dinos si sigues con nosotros.`;
   if (app) notify(userId, '💶 ' + txt, 'warn');
   if (email) sendEmail(userId, `Cuota de ${monthName(u.paymentMonth)} pendiente`, `Hola ${u.name.split(' ')[0]},\n\n${txt}\n\nSi ya la has pagado, ignora este mensaje.\n\n${db.settings.centerName}`);
   saveDB();

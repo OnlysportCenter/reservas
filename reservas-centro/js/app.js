@@ -251,7 +251,7 @@ function paymentBanner(u) {
       <div>💶 Cuota de <b>${m}</b> pendiente de pago. ${u.paymentAnswer === 'stay' ? 'Nos has dicho que <b>sigues</b>: recuerda pagarla en el centro.' : 'Nos has dicho que <b>te das de baja</b>. ¡Gracias por entrenar con nosotros!'}</div>
       <button class="btn sm ghost" data-a="pay-answer" data-v="${u.paymentAnswer === 'stay' ? 'leave' : 'stay'}">${u.paymentAnswer === 'stay' ? 'Me doy de baja' : 'Al final sigo'}</button></div>`;
   return `<div class="card pay-banner">
-      <div><b>💶 Tu cuota de ${m} está pendiente de pago</b><div class="small" style="margin-top:2px">Se paga del 1 al 5 de cada mes. ¿Sigues con nosotros?</div></div>
+      <div><b>💶 Tu cuota de ${m} está pendiente de pago</b><div class="small" style="margin-top:2px">¿Sigues con nosotros?</div></div>
       <div class="row wrap"><button class="btn sm primary" data-a="pay-answer" data-v="stay">Sí, sigo</button>
         <button class="btn sm" data-a="pay-answer" data-v="leave">Me doy de baja</button></div></div>`;
 }
