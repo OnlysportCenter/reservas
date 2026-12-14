@@ -893,8 +893,9 @@ function paymentSummaryHTML() {
   const order = { leave: 0, null: 1, stay: 2 };
   due.sort((a, b) => (order[a.paymentAnswer] ?? 1) - (order[b.paymentAnswer] ?? 1) || a.name.localeCompare(b.name));
   const n = k => due.filter(c => (c.paymentAnswer || null) === k).length;
-  return `<div class="section-h row between wrap"><span>Cuotas pendientes (${due.length}) · ${n('stay')} ${n('stay') === 1 ? 'sigue' : 'siguen'} · ${n('leave')} ${n('leave') === 1 ? 'se da' : 'se dan'} de baja · ${n(null)} sin responder</span>
-      <button class="btn sm" data-a="pay-remind">📣 Enviar aviso de pago</button></div>
+  return `<div class="section-h row between"><span>💶 Cuotas pendientes · ${due.length}</span>
+      <button class="btn sm" data-a="pay-remind">📣 Avisar</button></div>
+    <div class="due-pills"><span class="pill ok">✅ ${n('stay')} ${n('stay') === 1 ? 'sigue' : 'siguen'}</span><span class="pill danger">👋 ${n('leave')} de baja</span><span class="pill warn">⏳ ${n(null)} sin responder</span></div>
     <div class="card list">${due.map(c => {
       const [txt, cls] = PAY_LABEL[c.paymentAnswer] || ['⏳ Sin responder', 'warn'];
       return `<div class="list-item clickable" data-a="client-open" data-id="${c.id}"><div class="avatar">${initials(c.name)}</div>
@@ -1448,83 +1449,124 @@ function openAnnouncementForm(id) {
     </form>`);
 }
 
+// Ajustes en pestañas (Centro · Reservas · Avisos · Cuotas). Todo se pinta a la vez y solo se enseña la
+// pestaña elegida: así el formulario de «settings» lleva siempre todos sus campos al guardar.
+const SET_TABS = [['reservas', '📅', 'Reservas'], ['avisos', '🔔', 'Avisos'], ['cuotas', '💶', 'Cuotas'], ['centro', '🏷️', 'Centro']];
+// Fila con interruptor: título, ayuda corta en gris y el interruptor a la derecha
+const setSwitch = (name, on, title, help = '', ic = '') => `<label class="set-row">
+    ${ic ? `<span class="set-ic">${ic}</span>` : ''}<span class="set-txt"><b>${title}</b>${help ? `<small>${help}</small>` : ''}</span>
+    <input type="checkbox" class="switch" name="${name}" ${on ? 'checked' : ''}></label>`;
+const setHead = (ic, title, extra = '') => `<div class="set-head"><span class="set-head-ic">${ic}</span><h2>${title}</h2>${extra}</div>`;
 function viewAdminSettings() {
   const s = db.settings;
-  return `
+  const tab = SET_TABS.some(t => t[0] === state.setTab) ? state.setTab : 'reservas';
+  return `<div class="settings-page" data-stab="${tab}">
     <div class="page-title"><h1>Ajustes</h1></div>
-    ${brandSettingsHTML()}
-    <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Datos legales</h1><button class="btn sm" data-a="privacy">Ver la privacidad</button></div>
-    <form class="card" data-form="legal">
-      <p class="muted small" style="margin-top:0">Aparecen en la información de privacidad que ven los socios.</p>
-      <div class="fields-2">
-        <div class="field"><label>NIF / CIF</label><input name="nif" value="${esc(legal().nif)}" placeholder="Opcional"></div>
-        <div class="field"><label>Email de contacto</label><input name="email" type="email" value="${esc(legal().email)}"></div>
-        <div class="field"><label>Teléfono</label><input name="phone" value="${esc(legal().phone)}"></div>
-        <div class="field"><label>Dirección</label><input name="address" value="${esc(legal().address)}"></div>
-      </div>
-      <button class="btn primary" type="submit">Guardar datos legales</button>
-    </form>
-    <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Normas de reserva</h1></div>
-    <form class="card" data-form="settings">
-      <div class="section-h" style="margin-top:0">Publicación de clases y horarios</div>
-      <div class="field"><label>¿Cuándo ven los clientes las clases?</label>
-        <select name="publishMode" data-change="publish-mode">
-          <option value="rolling" ${s.publishMode === 'rolling' ? 'selected' : ''}>Siempre X días por delante</option>
-          <option value="weekly" ${s.publishMode === 'weekly' ? 'selected' : ''}>La semana siguiente se publica un día y hora fijos</option>
-        </select></div>
-      <div class="fields-2 ${s.publishMode === 'rolling' ? '' : 'hidden'}" id="pub-rolling">
-        <div class="field"><label>Días que ven los socios por delante (cada día aparece uno más)</label><input name="bookWindowDays" type="number" min="1" max="120" value="${s.bookWindowDays}"></div>
-      </div>
-      <div class="fields-2 ${s.publishMode === 'weekly' ? '' : 'hidden'}" id="pub-weekly">
-        <div class="field"><label>Día de publicación</label><select name="publishWeekday">${[1, 2, 3, 4, 5, 6, 0].map(w => `<option value="${w}" ${s.publishWeekday === w ? 'selected' : ''}>${DOW_LONG[w]}</option>`).join('')}</select></div>
-        <div class="field"><label>Hora</label><input name="publishTime" type="time" value="${s.publishTime}"></div>
-      </div>
-      <p class="muted small" style="margin-top:-4px">Ahora mismo los clientes ven las clases hasta el <b>${fmtDateLong(dateKey(addDays(visibleUntil(), -1)))}</b>.</p>
+    <div class="set-tabs" role="tablist">${SET_TABS.map(([k, ic, l]) => `<button type="button" role="tab" class="${tab === k ? 'active' : ''}" data-a="set-tab" data-t="${k}"><span>${ic}</span>${l}</button>`).join('')}</div>
 
-      <div class="section-h">Reservas</div>
-      <div class="fields-2">
-        <div class="field"><label>Máx. clases/semana en bonos por nº de clases (0 = sin límite)</label><input name="weeklyLimit" type="number" min="0" max="30" value="${s.weeklyLimit}"></div>
-        <div class="field"><label>Horas mínimas para cancelar gratis</label><input name="cancelHours" type="number" min="0" max="72" value="${s.cancelHours}"></div>
-        <div class="field"><label>Recordatorio (horas antes)</label><input name="reminderHours" type="number" min="0" max="48" value="${s.reminderHours}"></div>
-        <div class="field"><label>Máximo en lista de espera</label><input name="waitlistMax" type="number" min="1" max="50" value="${s.waitlistMax}"></div>
-      </div>
-      <label class="check"><input type="checkbox" name="onePerDay" ${s.onePerDay ? 'checked' : ''}> Máximo una clase al día por cliente</label>
-      <div class="field"><label>⛔ Penalizar faltas (solo socios con turno fijo)</label>
-        <select name="noshowPenalty">${[0, 2, 3, 4, 5].map(n => `<option value="${n}" ${penaltyLimit() === n ? 'selected' : ''}>${n ? `Con ${n} o más «No vino» en una semana, la siguiente no pueden cambiarse de clase` : 'No penalizar'}</option>`).join('')}</select>
-        <div class="muted small">Solo cuentan las faltas que marcas tú con «✗ No vino». Cancelar tarde no cuenta. Siguen teniendo sus clases fijas y pueden quitarse. Puedes quitar la penalización desde la ficha del socio.</div></div>
-      <label class="check silent-check"><input type="checkbox" name="quietMode" ${s.quietMode ? 'checked' : ''}> 🔕 <span><b>No avisar a nadie</b> (ni por correo ni en la app), pase lo que pase<br><span class="muted small">Para cuando estás probando o reorganizando. No sale ningún aviso: ni al apuntar o quitar, ni al cancelar, ni de lista de espera, recordatorios o cuotas. Solo se envía lo que mandas tú a propósito (la invitación a la app).</span></span></label>
-      <label class="check silent-check"><input type="checkbox" name="silentAdminAdd" ${s.silentAdminAdd ? 'checked' : ''}> 🔕 <span><b>No avisar a ningún usuario (ni por correo ni en la app) cuando soy yo quien les apunta en las clases</b><br><span class="muted small">Útil si vas apuntando a la gente de uno en uno y no quieres llenarles el correo. Los avisos de lista de espera, cancelaciones y cuotas siguen funcionando.</span></span></label>
-      <div class="field"><label>Días que aparecen en la app de los socios</label>
-        <div class="row wrap">${[1, 2, 3, 4, 5, 6, 0].map(w => `<label class="tab-radio"><input type="checkbox" name="showDay" value="${w}" ${(s.hiddenWeekdays || []).map(Number).includes(w) ? '' : 'checked'}><span>${DOW[w]}</span></label>`).join('')}</div>
-        <p class="muted small" style="margin:6px 0 0">Desmarca sábado y domingo si no hay clases, para que el calendario de los socios no quede tan cargado. Tú los sigues viendo.</p></div>
-      <label class="check"><input type="checkbox" name="waitlistEnabled" ${s.waitlistEnabled ? 'checked' : ''}> Activar lista de espera automática</label>
-      <label class="check"><input type="checkbox" name="emailOnPromote" ${s.emailOnPromote ? 'checked' : ''}> ✉️ Enviar correo cuando alguien entra desde la lista de espera (la notificación en la app se envía siempre)</label>
+    <section data-sec="centro">
+      ${brandSettingsHTML()}
+      ${setHead('⚖️', 'Datos legales', '<button class="btn sm" data-a="privacy">Ver la privacidad</button>')}
+      <form class="card" data-form="legal">
+        <p class="set-note" style="margin-top:0">Salen en la información de privacidad que ven los socios.</p>
+        <div class="fields-2">
+          <div class="field"><label>NIF / CIF</label><input name="nif" value="${esc(legal().nif)}" placeholder="Opcional"></div>
+          <div class="field"><label>Email de contacto</label><input name="email" type="email" value="${esc(legal().email)}"></div>
+          <div class="field"><label>Teléfono</label><input name="phone" value="${esc(legal().phone)}"></div>
+          <div class="field"><label>Dirección</label><input name="address" value="${esc(legal().address)}"></div>
+        </div>
+        <button class="btn primary" type="submit">Guardar datos legales</button>
+      </form>
+      ${window.SERVER ? '' : `${setHead('🧪', 'Prototipo')}
+      <div class="card row between wrap"><span class="muted small">Borra todos los cambios y vuelve a los datos de ejemplo.</span><button class="btn danger" data-a="reset">Restablecer datos</button></div>`}
+    </section>
 
-      <div class="section-h">Cuota mensual · aviso de impago</div>
-      <label class="check pay-auto"><input type="checkbox" name="autoMonthlyDue" ${s.autoMonthlyDue !== false ? 'checked' : ''}> 💶 <span><b>Aviso automático de impago</b><br><span class="muted small">A partir del día elegido, a quien no haya pagado el mes se le marca «cuota pendiente» y, al abrir la app, le sale una ventana avisándole (una vez al día) con la pregunta «¿Sigues con nosotros?». Desactivado: solo se avisa cuando lo mandas tú.</span></span></label>
-      <div class="fields-2">
-        <div class="field"><label>Día del mes a partir del cual salta</label><input name="autoMonthlyDay" type="number" min="1" max="28" value="${s.autoMonthlyDay || 1}"></div>
+    <form data-form="settings" data-sec="reservas avisos cuotas">
+      <div data-sec="reservas">
+        ${setHead('🗓️', 'Publicación de clases')}
+        <div class="card set-card">
+          <div class="field"><label>¿Cuándo ven los socios las clases?</label>
+            <select name="publishMode" data-change="publish-mode">
+              <option value="rolling" ${s.publishMode === 'rolling' ? 'selected' : ''}>Siempre X días por delante</option>
+              <option value="weekly" ${s.publishMode === 'weekly' ? 'selected' : ''}>La semana siguiente, un día y hora fijos</option>
+            </select></div>
+          <div class="fields-2 ${s.publishMode === 'rolling' ? '' : 'hidden'}" id="pub-rolling">
+            <div class="field"><label>Días que ven por delante</label><input name="bookWindowDays" type="number" min="1" max="120" value="${s.bookWindowDays}"></div>
+          </div>
+          <div class="fields-2 ${s.publishMode === 'weekly' ? '' : 'hidden'}" id="pub-weekly">
+            <div class="field"><label>Día de publicación</label><select name="publishWeekday">${[1, 2, 3, 4, 5, 6, 0].map(w => `<option value="${w}" ${s.publishWeekday === w ? 'selected' : ''}>${DOW_LONG[w]}</option>`).join('')}</select></div>
+            <div class="field"><label>Hora</label><input name="publishTime" type="time" value="${s.publishTime}"></div>
+          </div>
+          <p class="set-info">👀 Ahora ven las clases hasta el <b>${fmtDateLong(dateKey(addDays(visibleUntil(), -1)))}</b>.</p>
+          <div class="field" style="margin:12px 0 0"><label>Días que salen en la app de los socios</label>
+            <div class="row wrap">${[1, 2, 3, 4, 5, 6, 0].map(w => `<label class="tab-radio"><input type="checkbox" name="showDay" value="${w}" ${(s.hiddenWeekdays || []).map(Number).includes(w) ? '' : 'checked'}><span>${DOW[w]}</span></label>`).join('')}</div>
+            <p class="set-note">Quita sábado y domingo si no hay clases. Tú los sigues viendo.</p></div>
+        </div>
+
+        ${setHead('🎟️', 'Reservas y cancelaciones')}
+        <div class="card set-card">
+          <div class="set-nums">
+            <div class="field"><label>Cancelar gratis hasta</label><div class="num-unit"><input name="cancelHours" type="number" min="0" max="72" value="${s.cancelHours}"><span>h antes</span></div></div>
+            <div class="field"><label>Recordatorio</label><div class="num-unit"><input name="reminderHours" type="number" min="0" max="48" value="${s.reminderHours}"><span>h antes</span></div></div>
+            <div class="field"><label>Máx. por semana en bonos</label><div class="num-unit"><input name="weeklyLimit" type="number" min="0" max="30" value="${s.weeklyLimit}"><span>0 = sin límite</span></div></div>
+          </div>
+          ${setSwitch('onePerDay', s.onePerDay, 'Máximo una clase al día', 'Por socio.', '1️⃣')}
+          <div class="field" style="margin:12px 0 0"><label>⛔ Penalizar faltas (solo turno fijo)</label>
+            <select name="noshowPenalty">${[0, 2, 3, 4, 5].map(n => `<option value="${n}" ${penaltyLimit() === n ? 'selected' : ''}>${n ? `${n}+ faltas en una semana: la siguiente no se cambian` : 'No penalizar'}</option>`).join('')}</select>
+            <p class="set-note">Solo cuentan los «✗ No vino» que marcas tú. Se quita desde la ficha del socio.</p></div>
+        </div>
+
+        ${setHead('⏳', 'Lista de espera')}
+        <div class="card set-card">
+          ${setSwitch('waitlistEnabled', s.waitlistEnabled, 'Lista de espera automática', 'Si alguien se quita, entra el primero de la lista.', '🔁')}
+          <div class="set-nums" style="margin-top:12px"><div class="field"><label>Máximo en la lista</label><div class="num-unit"><input name="waitlistMax" type="number" min="1" max="50" value="${s.waitlistMax}"><span>personas</span></div></div></div>
+        </div>
       </div>
-      <details class="pay-months" ${Object.keys(s.autoMonthlyDayByMonth || {}).length ? 'open' : ''}><summary>📅 Otro día en meses concretos (p. ej. enero, por los festivos)</summary>
-        <div class="pay-months-grid">${MONTHS_LONG.map((m, i) => `<label><span>${capFirst(m)}</span><input name="dayM${i + 1}" type="number" min="1" max="28" placeholder="${s.autoMonthlyDay || 1}" value="${(s.autoMonthlyDayByMonth || {})[i + 1] || ''}"></label>`).join('')}</div>
-        <p class="muted small">Vacío = el día general. Se repite cada año.</p></details>
-      <p class="small" style="margin:6px 0 10px">${payDueDaysInfo()}</p>
-      <label class="check"><input type="checkbox" name="autoMonthlyEmail" ${s.autoMonthlyEmail ? 'checked' : ''}> ✉️ Avisar también por correo (si no, solo en la app)</label>
-      <p class="muted small" style="margin-top:-4px">Tú ves las respuestas en Hoy. A quien ya hayas marcado como pagado ese mes no se le vuelve a marcar. Si lo activas a mitad de mes, empieza a funcionar el mes que viene.</p>
-      <label class="check pay-auto"><input type="checkbox" name="payBlockBooking" ${s.payBlockBooking ? 'checked' : ''}> 🚫 <span><b>Bloquear reservas con cuota pendiente</b><br><span class="muted small">Desde el día de aviso de cada mes, quien tenga la cuota pendiente no puede reservar ni cambiarse de clase (le sale un aviso). Sí puede quitarse de sus clases, y sus clases fijas siguen. Tú puedes apuntarle desde el panel. Al marcarle como pagado o «No viene», se desbloquea al momento. Funciona aunque el aviso automático esté apagado.</span></span></label>
-      <div class="row wrap" style="margin-bottom:14px"><button type="button" class="btn" data-a="pay-remind">📣 Enviar aviso de pago a mano</button></div>
-      <button class="btn primary" type="submit">Guardar ajustes</button>
+
+      <div data-sec="avisos">
+        ${setHead('🔕', 'Silencio')}
+        <div class="card set-card">
+          ${setSwitch('quietMode', s.quietMode, 'No avisar a nadie', 'Para probar o reorganizar: no sale ningún aviso ni correo (salvo las invitaciones que mandes tú).', '🔕')}
+          ${setSwitch('silentAdminAdd', s.silentAdminAdd, 'No avisar cuando apunto yo', 'Al apuntar o quitar gente tú. Listas de espera, anulaciones y cuotas siguen avisando.', '🤫')}
+        </div>
+        ${setHead('✉️', 'Correos')}
+        <div class="card set-card">
+          ${setSwitch('emailOnPromote', s.emailOnPromote, 'Correo al entrar desde la lista de espera', 'El aviso en la app sale siempre.', '🎉')}
+        </div>
+      </div>
+
+      <div data-sec="cuotas">
+        ${setHead('💶', 'Aviso de impago', `<button type="button" class="btn sm" data-a="pay-remind">📣 Avisar a mano</button>`)}
+        <div class="card set-card">
+          ${setSwitch('autoMonthlyDue', s.autoMonthlyDue !== false, 'Aviso automático de impago', 'Desde el día elegido, a quien no haya pagado le sale una ventana al abrir la app (una vez al día). Apagado: solo avisas tú.', '🔔')}
+          <div class="set-nums" style="margin-top:12px"><div class="field"><label>Salta a partir del día</label><div class="num-unit"><input name="autoMonthlyDay" type="number" min="1" max="28" value="${s.autoMonthlyDay || 1}"><span>de cada mes</span></div></div></div>
+          <details class="pay-months" ${Object.keys(s.autoMonthlyDayByMonth || {}).length ? 'open' : ''}><summary>📅 Otro día en meses concretos</summary>
+            <div class="pay-months-grid">${MONTHS_LONG.map((m, i) => `<label><span>${capFirst(m)}</span><input name="dayM${i + 1}" type="number" min="1" max="28" placeholder="${s.autoMonthlyDay || 1}" value="${(s.autoMonthlyDayByMonth || {})[i + 1] || ''}"></label>`).join('')}</div>
+            <p class="set-note">Vacío = el día general. Se repite cada año (p. ej. enero por los festivos).</p></details>
+          <p class="set-info">📆 ${payDueDaysInfo()}</p>
+          ${setSwitch('autoMonthlyEmail', s.autoMonthlyEmail, 'Avisar también por correo', 'Si no, solo en la app.', '✉️')}
+          ${setSwitch('payBlockBooking', s.payBlockBooking, 'Bloquear reservas con cuota pendiente', 'Desde el día de aviso no pueden reservar ni cambiarse. Sí quitarse; sus clases fijas siguen. Al pagar se desbloquea.', '🚫')}
+          <p class="set-note">Las respuestas («Sigo» / «Me doy de baja») las ves en Hoy. Si lo activas a mitad de mes, empieza el mes que viene.</p>
+        </div>
+      </div>
+
+      <div class="set-save"><button class="btn primary" type="submit">Guardar ajustes</button></div>
     </form>
-    <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Correos enviados</h1><button class="btn sm" data-a="emails">Ver bandeja (${db.emails.length})</button></div>
-    <p class="muted small" style="margin-top:-8px">${window.SERVER ? 'Los correos se envían desde tu Gmail en menos de un minuto. Aquí ves los de los últimos 30 días.' : 'En el prototipo los correos no salen de verdad: se guardan aquí para que veas qué recibiría cada cliente.'}</p>
-    ${waSettingsHTML()}
-    ${window.pushSettingsHTML?.() || ''}
-    <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Tarifas</h1><button class="btn primary sm" data-a="plan-edit">${icon('plus', 'width="16" height="16"')}Nueva tarifa</button></div>
-    <div class="card list">${db.plans.map(p => `<div class="list-item clickable" data-a="plan-edit" data-id="${p.id}">
-      <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${planDesc(p)} · cuota mensual</div></div>
-      <b>${p.price} €</b></div>`).join('')}</div>
-    ${window.SERVER ? '' : `<div class="section-h">Prototipo</div>
-    <div class="card row between wrap"><span class="muted small">Borra todos los cambios y vuelve a los datos de ejemplo.</span><button class="btn danger" data-a="reset">Restablecer datos</button></div>`}`;
+
+    <section data-sec="avisos">
+      ${setHead('📬', 'Correos enviados', `<button class="btn sm" data-a="emails">Ver bandeja (${db.emails.length})</button>`)}
+      <p class="set-note" style="margin-top:-6px">${window.SERVER ? 'Salen desde tu Gmail en menos de un minuto. Aquí ves los de los últimos 30 días.' : 'En el prototipo los correos no salen de verdad: se guardan aquí.'}</p>
+      ${waSettingsHTML()}
+      ${window.pushSettingsHTML?.() || ''}
+    </section>
+
+    <section data-sec="cuotas">
+      ${setHead('💳', 'Tarifas', `<button class="btn primary sm" data-a="plan-edit">${icon('plus', 'width="16" height="16"')}Nueva</button>`)}
+      <div class="card list">${db.plans.map(p => `<div class="list-item clickable" data-a="plan-edit" data-id="${p.id}">
+        <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${planDesc(p)} · cuota mensual</div></div>
+        <b class="set-price">${p.price} €</b></div>`).join('')}</div>
+    </section>
+  </div>`;
 }
 
 // En modo prueba todos cuentan como «enviados» (no salen de verdad)
@@ -1600,6 +1642,13 @@ const actions = {
   },
   'notif-clear': async (d, el) => { el.disabled = true; await deleteReadNotifications(state.userId); openNotifications(); render(); toast('Notificaciones leídas borradas', 'ok'); },
   'notif-del': async d => { await deleteNotification(d.id); openNotifications(); render(); },
+  'set-tab': d => {
+    state.setTab = d.t;
+    const pg = document.querySelector('.settings-page'); if (!pg) return render();
+    pg.dataset.stab = d.t;
+    pg.querySelectorAll('.set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.t === d.t));
+    window.scrollTo(0, 0);
+  },
   'pay-answer': async (d, el) => {
     el.disabled = true;
     const r = await answerPayment(state.userId, d.v);

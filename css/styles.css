@@ -764,3 +764,84 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 .pr-item { cursor: pointer; padding: 10px 12px; }
 .pr-item input { width: 20px; height: 20px; flex: none; }
 .pay-lock-note { margin: -4px 0 12px; background: var(--danger-bg); border-color: transparent; }
+
+/* =====================================================================
+   Panel del administrador · aspecto más ordenado (rama panel-visual)
+   ===================================================================== */
+/* ---------- Ajustes en pestañas ---------- */
+.settings-page [data-sec] { display: none; }
+.settings-page[data-stab="centro"] [data-sec~="centro"],
+.settings-page[data-stab="reservas"] [data-sec~="reservas"],
+.settings-page[data-stab="avisos"] [data-sec~="avisos"],
+.settings-page[data-stab="cuotas"] [data-sec~="cuotas"] { display: block; }
+.set-tabs { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin: 0 0 6px;
+  background: var(--surface-2); border-radius: 14px; }
+.set-tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 2px; border-radius: 11px; cursor: pointer; }
+.set-tabs button span { font-size: 19px; line-height: 1; }
+.set-tabs button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+@media (min-width: 600px) { .set-tabs button { flex-direction: row; justify-content: center; gap: 8px; font-size: 14px; } .set-tabs button span { font-size: 17px; } }
+.set-head { display: flex; align-items: center; gap: 10px; margin: 20px 0 8px; }
+.set-head h2 { font-size: 16px; font-weight: 700; flex: 1; margin: 0; }
+.set-head-ic { width: 32px; height: 32px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; font-size: 16px; flex: none; }
+.set-card { padding: 6px 16px 14px; }
+.set-card > .field:first-child { margin-top: 10px; }
+.set-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.set-card > .set-row:last-child, .set-card > .set-row:last-of-type:not(:has(~ .set-row)) { border-bottom: 0; }
+.set-ic { font-size: 19px; width: 26px; text-align: center; flex: none; }
+.set-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; }
+.set-txt small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.set-note { color: var(--muted); font-size: 12.5px; line-height: 1.4; margin: 6px 0 0; }
+.set-info { font-size: 13px; margin: 10px 0 4px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
+.set-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.set-nums .field { margin-bottom: 4px; }
+.num-unit { display: flex; align-items: center; gap: 8px; }
+.num-unit input { width: 76px !important; flex: none; text-align: center; font-weight: 700; }
+.num-unit span { color: var(--muted); font-size: 12.5px; line-height: 1.2; }
+.set-save { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 4; margin: 16px 0 4px; padding: 10px; border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(6px); }
+.set-save .btn { width: 100%; }
+@media (min-width: 900px) { .set-save { bottom: 12px; } }
+.set-price { font-family: Poppins, sans-serif; font-size: 17px; }
+.settings-page .pay-months { margin: 10px 0 0; }
+
+/* Interruptores (solo en Ajustes): el mismo control para todas las opciones de sí/no */
+.settings-page input.switch, .settings-page .check > input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 99px; position: relative; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); transition: background .18s, border-color .18s; }
+.settings-page input.switch::before, .settings-page .check > input[type="checkbox"]::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .18s; }
+.settings-page input.switch:checked, .settings-page .check > input[type="checkbox"]:checked { background: var(--ok); border-color: var(--ok); }
+.settings-page input.switch:checked::before, .settings-page .check > input[type="checkbox"]:checked::before { transform: translateX(18px); }
+.settings-page input.switch:focus-visible, .settings-page .check > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Las opciones de WhatsApp y push (otros archivos) con el mismo aspecto de fila */
+.settings-page .check.silent-check { align-items: flex-start; gap: 10px; padding: 12px 0; margin: 0; background: none; border-radius: 0; border-bottom: 1px solid var(--border); font-size: 14.5px; line-height: 1.35; }
+.settings-page .check.silent-check > input { order: 2; margin-left: auto; }
+.settings-page .check.silent-check > span { order: 1; flex: 1; }
+.settings-page .check.silent-check .small { font-size: 12.5px; }
+/* Las cabeceras de Imagen, WhatsApp y Push (otros archivos) como las nuevas */
+.settings-page section > .page-title, .settings-page section > .page-title[style] { margin: 20px 0 8px !important; }
+.settings-page section > .page-title h1 { font-size: 16px !important; }
+.settings-page section:first-of-type > .page-title:first-child { margin-top: 8px !important; }
+
+/* ---------- Resto del panel ---------- */
+/* Botones de la cabecera de cada pantalla: en el móvil, una sola fila que se desliza (no ocupan 2 o 3 filas) */
+@media (max-width: 640px) {
+  .shell.admin .page-title > .row.wrap { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; gap: 8px; }
+  .shell.admin .page-title > .row.wrap::-webkit-scrollbar { display: none; }
+  .shell.admin .page-title > .row.wrap > .btn { flex: none; white-space: nowrap; }
+  .shell.admin .page-title > .row.wrap > .btn.primary { order: -1; }
+}
+.shell.admin .section-h { display: flex; align-items: center; gap: 8px; color: var(--text); opacity: .75; font-size: 12.5px; letter-spacing: .07em; margin: 24px 0 10px; }
+.shell.admin .section-h.row { justify-content: space-between; }
+.shell.admin .card.list { overflow: hidden; }
+.shell.admin .list-item.clickable:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.shell.admin .kpi .v { font-family: Poppins, sans-serif; letter-spacing: -.01em; }
+.settings-page form.card > .check.silent-check:first-child { padding-top: 4px; }
+.settings-page section > .page-title + .card, .settings-page section > .page-title + form.card { margin-top: 0; }
+@media (max-width: 640px) {
+  .shell.admin .turn-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+  .shell.admin .turn-chips > button { flex: none; }
+}
+.due-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
+.shell.admin .section-h .btn { text-transform: none; letter-spacing: 0; font-size: 13px; }
