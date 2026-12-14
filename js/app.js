@@ -45,14 +45,23 @@ const icon = (name, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke=
 function toast(msg, type = '') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
+  el.setAttribute('role', 'status');
   el.textContent = msg;
   $('#toast-root').appendChild(el);
+  setTimeout(() => el.classList.add('out'), 3640);   // salida suave (css) antes de quitarlo
   setTimeout(() => el.remove(), 3800);
 }
 function openModal(html, cls = '') {
   $('#modal-root').innerHTML = `<div class="modal-bg" data-a="bg"><div class="modal ${cls}" role="dialog">${html}</div></div>`;
 }
-function closeModal() { $('#modal-root').innerHTML = ''; }
+// Cierra con una salida corta (150 ms). Solo se quita ESA ventana: si mientras tanto se abre otra, no se toca.
+function closeModal() {
+  const root = $('#modal-root'), bg = root.firstElementChild;
+  if (!bg || bg.classList.contains('closing')) { if (!bg) root.innerHTML = ''; return; }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { root.innerHTML = ''; return; }
+  bg.classList.add('closing');
+  setTimeout(() => { if (bg.parentNode === root) bg.remove(); }, 150);
+}
 const modalHead = title => `<div class="modal-h"><h2>${title}</h2><button class="btn ghost sm" data-a="close" aria-label="Cerrar">${icon('x', 'width="20" height="20"')}</button></div>`;
 function confirmModal(title, text, actionAttrs, btnLabel = 'Confirmar', danger = true) {
   openModal(`${modalHead(title)}<p>${text}</p><div class="modal-actions"><button class="btn" data-a="close">Volver</button><button class="btn ${danger ? 'danger' : 'primary'}" ${actionAttrs}>${btnLabel}</button></div>`);

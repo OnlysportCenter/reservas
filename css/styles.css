@@ -219,7 +219,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 .notif-banner .nb-icon svg { width: 20px; height: 20px; }
 .notif-banner .nb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
 .notif-banner .nb-text span { color: #5E5B55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.notif-banner.out { opacity: 0; transform: translate(-50%, -20px); transition: all .5s; }
+.notif-banner.out { opacity: 0; transform: translate(-50%, -20px); transition: opacity .3s ease-in, transform .3s ease-in; }
 @keyframes nb-in { from { opacity: 0; transform: translate(-50%, -24px); } }
 /* App del cliente: clase reservada en verde y botones grandes */
 .session.is-booked { background: var(--ok-bg); border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
@@ -845,3 +845,130 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 }
 .due-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
 .shell.admin .section-h .btn { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* =====================================================================
+   Pulido visual (rama pulido-visual) · solo aspecto, sin cambiar la lógica
+   Radios concéntricos, sombras sutiles, números tabulares, texto equilibrado,
+   pulsación táctil, entradas y salidas suaves y zonas táctiles de 44 px.
+   ===================================================================== */
+:root {
+  --shadow: 0 1px 1px rgba(14,14,13,.03), 0 2px 6px rgba(14,14,13,.04), 0 8px 24px -8px rgba(14,14,13,.08);
+  --shadow-lift: 0 1px 2px rgba(14,14,13,.05), 0 10px 30px -10px rgba(14,14,13,.18);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --radius-card: 18px;
+}
+:root[data-theme="dark"] { --shadow: 0 0 0 1px rgba(255,255,255,.02); --shadow-lift: 0 10px 30px -10px rgba(0,0,0,.6); }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-size-adjust: 100%; }
+
+/* Texto: títulos equilibrados, párrafos sin viudas, números que no bailan */
+h1, h2, h3, .hello, .session .name, .modal-h h2, .pay-pop h2, .ann h3 { text-wrap: balance; }
+p, .small, .muted, .meta, .set-txt small, .set-note, .notif, .toast, .empty div { text-wrap: pretty; }
+.session .time .t, .session .time .d, .spots, .spots-n, .wl-pos, .day .dn, .badge, .bono .big, .kpi .v, .stat .v, .pay-pill, .set-price,
+.pay-total b, .cap, .turn-chips span, .pill, .num-unit input, .month-nav b, .yc-v, .sx-time, .sx-stats { font-variant-numeric: tabular-nums; }
+
+/* Imágenes (logo subido): contorno neutro para que no se funda con el fondo */
+.brand-logo, .bp-top img { outline: 1px solid rgba(0,0,0,.1); outline-offset: -1px; }
+:root[data-theme="dark"] .brand-logo { outline-color: rgba(255,255,255,.1); }
+
+/* Tarjetas: radio exterior = interior + relleno, sombra en capas muy suave */
+.card { border-radius: var(--radius-card); border-color: color-mix(in srgb, var(--border) 75%, transparent); }
+.shell.client .card { box-shadow: var(--shadow); }
+
+/* ---------- Botones: pulsación táctil y transiciones concretas ---------- */
+.btn, .day, .dchip, .tabs button, .set-tabs button, .bottomnav button, .icon-btn, .turn-chips button, .tab-radio span, .att, .swatch-btn, .silent-switch, .pay-pill, .nav-sheet button {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 150ms; transition-timing-function: var(--ease-out);
+}
+.btn:active:not(:disabled), .day:active, .dchip:active, .tabs button:active, .set-tabs button:active, .bottomnav button:active, .icon-btn:active,
+.turn-chips button:active, .tab-radio span:active, .att:active, .pay-pill:active, .nav-sheet button:active { transform: scale(.96); }
+.btn { min-height: 40px; border-radius: 12px; }
+.btn.sm { min-height: 34px; border-radius: 10px; }
+.btn:hover { filter: none; }
+.btn:not(.primary):not(.danger):not(.ok):not(.btn-wait):not(:disabled):hover { background-color: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+.btn.primary:not(:disabled):hover { box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.btn:focus-visible, .day:focus-visible, .tabs button:focus-visible, .bottomnav button:focus-visible, .icon-btn:focus-visible, .dchip:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon-btn { min-width: 44px; min-height: 44px; border-radius: 12px; }
+.tabs button { min-height: 38px; }
+.shell.client .btn:not(.sm) { min-height: 44px; }
+.shell.client .btn.sm, .modal .btn.sm { min-height: 40px; padding-left: 14px; padding-right: 14px; }
+
+/* ---------- Barra inferior: pastilla detrás de la sección activa ---------- */
+.bottomnav button { position: relative; min-height: 48px; }
+.shell.client .bottomnav button svg { width: 22px; height: 22px; padding: 3px 14px; box-sizing: content-box; border-radius: 99px; margin: -3px 0; transition: background-color 180ms var(--ease-out); }
+.shell.client .bottomnav button.active svg { background: rgba(255,255,255,.14); }
+
+/* ---------- Socio · saludo y calendario ---------- */
+.shell.client .hello { margin: 8px 0 14px; }
+.shell.client .hello + .page-title { margin-top: 0; }
+.calstrip { border-radius: 22px; box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--border) 75%, transparent); }
+
+/* ---------- Socio · tarjeta de clase: hora, nombre, plazas, botón ---------- */
+.session { border-radius: var(--radius-card); padding: 14px 16px 14px 18px; gap: 14px; }
+.session::before { width: 5px; border-radius: 0; }
+.session .time { min-width: 74px; text-align: center; border-radius: 12px; padding: 8px 8px; margin: 0; }
+.session .time .t { font-family: var(--f-display); font-size: 18px; letter-spacing: -.01em; }
+.session .name { font-size: 16.5px; line-height: 1.25; }
+.spots { margin-top: 4px; }
+.cap .bar { height: 5px; }
+.cap .bar i { transition: width 300ms var(--ease-out); }
+.client-session .act { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.client-session .act .btn-big { flex: 1 1 auto; max-width: 340px; min-width: 0; }
+.btn-big { min-height: 48px; border-radius: 14px; font-size: 15.5px; }
+/* Reservada: tinte verde suave en vez de toda la tarjeta en verde */
+.session.is-booked { background: color-mix(in srgb, var(--ok-bg) 55%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 45%, transparent); box-shadow: var(--shadow); }
+.session.is-booked .time { background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.client-session.is-booked .act { border-top-color: color-mix(in srgb, var(--ok) 22%, transparent); }
+/* Anular: botón con borde, menos agresivo que el bloque rosa */
+.btn-big.danger { background: transparent; color: var(--danger); border: 1.5px solid color-mix(in srgb, var(--danger) 40%, transparent); }
+.btn-big.danger:not(:disabled):hover { background: color-mix(in srgb, var(--danger-bg) 70%, transparent); }
+.session.cancelled { opacity: .55; }
+
+/* Avisos de cuota y bloqueo */
+.pay-banner { border-radius: var(--radius-card); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.pay-lock-note { border-radius: 14px; }
+.pay-pop-ic { box-shadow: 0 0 0 6px color-mix(in srgb, var(--warn-bg) 50%, transparent); }
+.pay-pop p { text-wrap: pretty; }
+
+/* Tarifa (perfil) */
+.bono { border-radius: 22px; box-shadow: var(--shadow-lift); }
+
+/* ---------- Estados vacíos y de carga ---------- */
+.empty { padding: 36px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.empty svg { width: 26px; height: 26px; opacity: 1; margin: 0 0 6px; padding: 14px; box-sizing: content-box; border-radius: 50%;
+  background: var(--surface-2); color: var(--muted); }
+.empty > div { font-weight: 600; color: var(--text); opacity: .7; }
+.loading-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 20px; color: var(--muted); font-weight: 600; }
+.spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--surface-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Login ---------- */
+.login .card { border-radius: 24px; padding: 24px 22px; box-shadow: 0 20px 60px -20px rgba(0,0,0,.6); animation: enter .4s var(--ease-out); }
+.login-logo .brand-mark, .login-logo .brand-logo { box-shadow: 0 8px 24px -8px rgba(0,0,0,.5); }
+
+/* ---------- Ventanas y avisos: entrada y salida suaves ---------- */
+.modal-bg { animation: fade 200ms var(--ease-out); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }
+.modal { animation: sheet-in 260ms var(--ease-out); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px -10px rgba(0,0,0,.3); }
+.modal::before { content: ''; display: block; width: 38px; height: 5px; border-radius: 99px; background: var(--surface-2); margin: -8px auto 12px; }
+@media (min-width: 640px) { .modal { border-radius: 24px; animation-name: pop-in; } .modal::before { display: none; } }
+.modal-bg.closing { animation: fade-out 150ms ease-in forwards; pointer-events: none; }
+.modal-bg.closing .modal { animation: sheet-out 150ms ease-in forwards; }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; filter: blur(2px); } }
+@keyframes pop-in { from { transform: translateY(8px) scale(.98); opacity: 0; filter: blur(2px); } }
+@keyframes sheet-out { to { transform: translateY(14px); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes enter { from { transform: translateY(10px); opacity: 0; } }
+.toast { border-radius: 14px; padding: 12px 18px; font-weight: 600; box-shadow: 0 10px 30px -8px rgba(0,0,0,.35); animation: toast-in 240ms var(--ease-out); }
+.toast.out { animation: toast-out 160ms ease-in forwards; }
+@keyframes toast-in { from { transform: translateY(12px) scale(.98); opacity: 0; filter: blur(2px); } }
+@keyframes toast-out { to { transform: translateY(6px); opacity: 0; } }
+.notif-banner.out { transition-property: opacity, transform; transition-duration: 300ms; transition-timing-function: ease-in; }
+.notif { transition: background-color 200ms ease; }
+
+/* Movimiento reducido: sin desplazamientos ni escalas, solo cambios instantáneos o fundidos */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  .btn:active, .day:active, .dchip:active, .tabs button:active, .bottomnav button:active, .icon-btn:active { transform: none !important; }
+  .spinner { animation: spin 1.6s linear infinite !important; animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+}
+:root[data-theme="dark"] .session.is-booked .booked-pill, :root[data-theme="dark"] .session.is-booked .pill.ok { color: #0E0E0D; }

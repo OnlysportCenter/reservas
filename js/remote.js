@@ -500,7 +500,7 @@
     }
     role = data.role;
     state.userId = data.id;
-    $('#app').innerHTML = '<div class="login"><div class="card" style="text-align:center">Cargando…</div></div>';
+    $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
     await (role === 'admin' ? loadAdmin() : loadClient());
     if (role !== 'admin') { try { await detectPush(); } catch (e) { window.PUSH_DB = false; } }
     applyBrand();
@@ -514,7 +514,7 @@
   Object.assign(actions, {
     'login-mode': d => { loginStep = { ...loginStep, mode: d.m, sent: false }; renderLogin(); },
     'retry-load': async () => {
-      $('#app').innerHTML = '<div class="login"><div class="card" style="text-align:center">Cargando…</div></div>';
+      $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
       try { await afterSignIn(); } catch (e) { renderOffline(e.message); }
     },
     'login-back': () => { loginStep.sent = false; renderLogin(); },
@@ -569,7 +569,7 @@
 
   window.init = async function () {
     applyBrand();
-    $('#app').innerHTML = '<div class="login"><div class="card" style="text-align:center">Cargando…</div></div>';
+    $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
     try {
       // la marca del centro se ve también en la pantalla de entrada
       const { data: s } = await sb.from('settings').select('data').eq('id', 1).maybeSingle();
