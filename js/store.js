@@ -40,7 +40,7 @@ function loadDB() {
 function runMonthlyDue() {
   const s = db.settings;
   if (s.autoMonthlyDue === false) return;
-  if (new Date().getDate() < (Number(s.autoMonthlyDay) || 1)) return;
+  if (new Date().getDate() < monthlyDueDay()) return;
   const mk = monthKey();
   if (!db.autoDueMonth) { db.autoDueMonth = mk; saveDB(); return; }
   if (db.autoDueMonth === mk) return;
@@ -48,6 +48,12 @@ function runMonthlyDue() {
   clients().filter(c => c.active && !c.isPlaceholder && c.planId && (c.paymentMonth || '') !== mk && !paymentOf(c.id, mk))
     .forEach(c => markPaymentDue(c.id, { email: !!s.autoMonthlyEmail, app: true }));
   saveDB();
+}
+// Día del mes a partir del cual salta el aviso de impago: el general o, si lo hay, el de ese mes
+// (p. ej. enero el 8 por los festivos). settings.autoMonthlyDayByMonth = { "1": 8 } (mes 1-12).
+function monthlyDueDay(d = new Date()) {
+  const s = db.settings, ex = Number((s.autoMonthlyDayByMonth || {})[d.getMonth() + 1]);
+  return ex >= 1 && ex <= 28 ? ex : (Number(s.autoMonthlyDay) || 1);
 }
 function saveDB() {
   try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { console.warn('No se pudo guardar', e); }
@@ -856,6 +862,19 @@ function markPaymentDue(userId, { email = false, app = true } = {}) {
   const txt = `Tu cuota de ${monthName(u.paymentMonth)} está pendiente de pago (se paga del 1 al 5 de cada mes). Entra en la app y dinos si sigues con nosotros.`;
   if (app) notify(userId, '💶 ' + txt, 'warn');
   if (email) sendEmail(userId, `Cuota de ${monthName(u.paymentMonth)} pendiente`, `Hola ${u.name.split(' ')[0]},\n\n${txt}\n\nSi ya la has pagado, ignora este mensaje.\n\n${db.settings.centerName}`);
+  saveDB();
+}
+// Aviso de pago enviado a mano desde el panel: a quien aún no está marcado se le marca la cuota pendiente;
+// a quien ya lo está se le recuerda sin borrar lo que haya respondido. En los dos casos le vuelve a salir
+// la ventana al abrir la app (se fija en el aviso 💶 nuevo).
+function sendPaymentReminder(userId, { email = false, app = true } = {}) {
+  const u = getUser(userId);
+  if (!u || u.isPlaceholder) return;
+  if (!u.paymentDue) return markPaymentDue(userId, { email, app });
+  const m = monthName(u.paymentMonth);
+  const txt = `Recordatorio: todavía no nos consta el pago de tu cuota de ${m}. Si ya la has pagado, no hagas caso a este mensaje.`;
+  if (app) notify(userId, '💶 ' + txt, 'warn');
+  if (email) sendEmail(userId, `Cuota de ${m} pendiente`, `Hola ${u.name.split(' ')[0]},\n\n${txt}\n\n${db.settings.centerName}`);
   saveDB();
 }
 // Marcar como pagada la cuota del mes en curso (con los datos habituales si no se dan otros)

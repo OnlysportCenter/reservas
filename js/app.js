@@ -131,6 +131,7 @@ function render() {
     </div>`;
   ADMIN_NAV = nav;
   window.pushAfterRender?.(u);   // notificaciones push (js/push.js)
+  window.payPopupAfterRender?.(u);   // ventana de cuota pendiente (js/impago.js)
 }
 // En el móvil el administrador ve 4 secciones abajo y el resto en «Más» (en el PC, todas en la barra lateral)
 const ADMIN_MAIN = ['a-today', 'a-agenda', 'a-clients', 'a-pay'];
@@ -889,7 +890,8 @@ function paymentSummaryHTML() {
   const order = { leave: 0, null: 1, stay: 2 };
   due.sort((a, b) => (order[a.paymentAnswer] ?? 1) - (order[b.paymentAnswer] ?? 1) || a.name.localeCompare(b.name));
   const n = k => due.filter(c => (c.paymentAnswer || null) === k).length;
-  return `<div class="section-h">Cuotas pendientes (${due.length}) · ${n('stay')} ${n('stay') === 1 ? 'sigue' : 'siguen'} · ${n('leave')} ${n('leave') === 1 ? 'se da' : 'se dan'} de baja · ${n(null)} sin responder</div>
+  return `<div class="section-h row between wrap"><span>Cuotas pendientes (${due.length}) · ${n('stay')} ${n('stay') === 1 ? 'sigue' : 'siguen'} · ${n('leave')} ${n('leave') === 1 ? 'se da' : 'se dan'} de baja · ${n(null)} sin responder</span>
+      <button class="btn sm" data-a="pay-remind">📣 Enviar aviso de pago</button></div>
     <div class="card list">${due.map(c => {
       const [txt, cls] = PAY_LABEL[c.paymentAnswer] || ['⏳ Sin responder', 'warn'];
       return `<div class="list-item clickable" data-a="client-open" data-id="${c.id}"><div class="avatar">${initials(c.name)}</div>
@@ -1495,13 +1497,18 @@ function viewAdminSettings() {
       <label class="check"><input type="checkbox" name="waitlistEnabled" ${s.waitlistEnabled ? 'checked' : ''}> Activar lista de espera automática</label>
       <label class="check"><input type="checkbox" name="emailOnPromote" ${s.emailOnPromote ? 'checked' : ''}> ✉️ Enviar correo cuando alguien entra desde la lista de espera (la notificación en la app se envía siempre)</label>
 
-      <div class="section-h">Cuota mensual</div>
-      <label class="check"><input type="checkbox" name="autoMonthlyDue" ${s.autoMonthlyDue !== false ? 'checked' : ''}> 💶 Marcar a todos los socios «cuota pendiente» automáticamente cada mes</label>
+      <div class="section-h">Cuota mensual · aviso de impago</div>
+      <label class="check pay-auto"><input type="checkbox" name="autoMonthlyDue" ${s.autoMonthlyDue !== false ? 'checked' : ''}> 💶 <span><b>Aviso automático de impago</b><br><span class="muted small">A partir del día elegido, a quien no haya pagado el mes se le marca «cuota pendiente» y, al abrir la app, le sale una ventana avisándole (una vez al día) con la pregunta «¿Sigues con nosotros?». Desactivado: solo se avisa cuando lo mandas tú.</span></span></label>
       <div class="fields-2">
-        <div class="field"><label>Día del mes en que se marca</label><input name="autoMonthlyDay" type="number" min="1" max="28" value="${s.autoMonthlyDay || 1}"></div>
+        <div class="field"><label>Día del mes a partir del cual salta</label><input name="autoMonthlyDay" type="number" min="1" max="28" value="${s.autoMonthlyDay || 1}"></div>
       </div>
+      <details class="pay-months" ${Object.keys(s.autoMonthlyDayByMonth || {}).length ? 'open' : ''}><summary>📅 Otro día en meses concretos (p. ej. enero, por los festivos)</summary>
+        <div class="pay-months-grid">${MONTHS_LONG.map((m, i) => `<label><span>${capFirst(m)}</span><input name="dayM${i + 1}" type="number" min="1" max="28" placeholder="${s.autoMonthlyDay || 1}" value="${(s.autoMonthlyDayByMonth || {})[i + 1] || ''}"></label>`).join('')}</div>
+        <p class="muted small">Vacío = el día general. Se repite cada año.</p></details>
+      <p class="small" style="margin:6px 0 10px">${payDueDaysInfo()}</p>
       <label class="check"><input type="checkbox" name="autoMonthlyEmail" ${s.autoMonthlyEmail ? 'checked' : ''}> ✉️ Avisar también por correo (si no, solo en la app)</label>
-      <p class="muted small" style="margin-top:-4px">Les sale el aviso «¿Sigues con nosotros?» y tú ves las respuestas en Hoy. A quien ya hayas marcado como pagado ese mes no se le vuelve a marcar. Empieza a funcionar el mes que viene.</p>
+      <p class="muted small" style="margin-top:-4px">Tú ves las respuestas en Hoy. A quien ya hayas marcado como pagado ese mes no se le vuelve a marcar. Si lo activas a mitad de mes, empieza a funcionar el mes que viene.</p>
+      <div class="row wrap" style="margin-bottom:14px"><button type="button" class="btn" data-a="pay-remind">📣 Enviar aviso de pago a mano</button></div>
       <button class="btn primary" type="submit">Guardar ajustes</button>
     </form>
     <div class="page-title" style="margin-top:26px"><h1 style="font-size:18px">Correos enviados</h1><button class="btn sm" data-a="emails">Ver bandeja (${db.emails.length})</button></div>
@@ -1996,6 +2003,7 @@ const forms = {
       weeklyLimit: Number(f.get('weeklyLimit')), emailOnPromote: f.get('emailOnPromote') === 'on', onePerDay: f.get('onePerDay') === 'on', noshowPenalty: Number(f.get('noshowPenalty')), silentAdminAdd: f.get('silentAdminAdd') === 'on', quietMode: f.get('quietMode') === 'on',
       hiddenWeekdays: [0, 1, 2, 3, 4, 5, 6].filter(w => !f.getAll('showDay').map(Number).includes(w)),
       autoMonthlyDue: f.get('autoMonthlyDue') === 'on', autoMonthlyDay: Math.min(28, Math.max(1, Number(f.get('autoMonthlyDay')) || 1)), autoMonthlyEmail: f.get('autoMonthlyEmail') === 'on',
+      autoMonthlyDayByMonth: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), Number(f.get('dayM' + (i + 1)))]).filter(([, v]) => v >= 1 && v <= 28)),
     });
     saveDB();
     ensureSessions(); toast('Ajustes guardados', 'ok'); render();

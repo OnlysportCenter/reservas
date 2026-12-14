@@ -745,3 +745,21 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 .fill-bar { height: 5px; max-width: 180px; margin-top: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
 .fill-bar i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
 .fill-bar i.full { background: var(--danger); }
+
+/* ---------- Aviso de impago (js/impago.js) ---------- */
+.modal.pay-pop-modal { max-width: 420px; }
+.pay-pop { text-align: center; padding: 6px 4px 2px; }
+.pay-pop h2 { margin: 6px 0 10px; font-size: 21px; }
+.pay-pop p { margin: 0 0 8px; }
+.pay-pop-ic { width: 64px; height: 64px; margin: 4px auto 0; border-radius: 50%; background: var(--warn-bg); border: 2px solid var(--warn); display: grid; place-items: center; font-size: 32px; }
+.pay-pop-actions { display: grid; gap: 8px; margin-top: 14px; }
+.pay-auto { align-items: flex-start; }
+.pay-auto input { margin-top: 3px; }
+.pay-months { margin: 0 0 8px; }
+.pay-months summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+.pay-months-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
+.pay-months-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.pay-months-grid input { width: 100%; }
+.pr-list { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
+.pr-item { cursor: pointer; padding: 10px 12px; }
+.pr-item input { width: 20px; height: 20px; flex: none; }

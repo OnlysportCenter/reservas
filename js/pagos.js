@@ -13,6 +13,7 @@ function viewAdminPayments() {
   const mk = state.payMonth || monthKey();
   const head = `<div class="page-title"><h1>Pagos y caja</h1><div class="row wrap">
       <button class="btn" data-a="pay-import">⬆️ Importar de gestión</button>
+      ${tab === 'quotas' && mk === monthKey() ? `<button class="btn primary" data-a="pay-remind" title="Avisar a los socios que aún no han pagado este mes">📣 Aviso de pago</button>` : ''}
       ${tab === 'quotas' ? `<button class="btn" data-a="pay-export" data-m="${mk}">⬇️ Excel del mes</button>` : ''}
       ${tab === 'month' ? `<button class="btn" data-a="cash-export" data-m="${mk}">⬇️ Excel del mes</button>` : ''}</div></div>
     <div class="tabs">${Object.entries(tabs).map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" data-a="pay-tab" data-t="${k}">${l}</button>`).join('')}</div>`;

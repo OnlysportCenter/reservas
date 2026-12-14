@@ -121,6 +121,15 @@ todas las listas cada 15 minutos.
 - Lo manda la función del servidor «enviar-push» (Web Push con VAPID). En `js/push.js` solo va la clave PÚBLICA.
 - Necesita la actualización 7 de la base de datos; sin ella no se ve nada nuevo y todo funciona igual.
 
+**Aviso de impago (rama aviso-impago):**
+- Ajustes › Cuota mensual: interruptor «Aviso automático de impago», día del mes a partir del cual salta y,
+  opcional, otro día en meses concretos (p. ej. enero el 8). Se repite cada año.
+- Al socio con la cuota pendiente le sale una ventana al abrir la app (una vez al día) con «¿Sigues con nosotros?».
+  Si responde «Me doy de baja» ya no le sale. El aviso fijo de arriba sigue igual.
+- «📣 Enviar aviso de pago» (Pagos, Hoy y Ajustes): socios sin pagar este mes, con selección (todos, solo sin avisar,
+  sin responder…). A quien ya estaba avisado se le recuerda sin borrar su respuesta y le vuelve a salir la ventana.
+- El día por mes en el servidor necesita la actualización 8 de la base de datos; sin ella se usa el día general.
+
 ## Modo servidor (Supabase + GitHub Pages + Gmail)
 - Si `js/config.js` tiene la dirección y la clave pública de Supabase, la app usa el servidor:
   clientes entran con un código de 6 cifras al email; el administrador con email y contraseña.
