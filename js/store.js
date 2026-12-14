@@ -55,6 +55,16 @@ function monthlyDueDay(d = new Date()) {
   const s = db.settings, ex = Number((s.autoMonthlyDayByMonth || {})[d.getMonth() + 1]);
   return ex >= 1 && ex <= 28 ? ex : (Number(s.autoMonthlyDay) || 1);
 }
+// Bloqueo de reservas con cuota pendiente (Ajustes › «Bloquear reservas con cuota pendiente»).
+// Bloquea si la cuota está pendiente y: es de un mes anterior, o ya ha llegado el día de aviso de este mes.
+// Solo frena reservar y apuntarse a listas de espera (o sea, cambiarse de clase); quitarse sí puede,
+// y sus clases fijas siguen. El administrador puede apuntarle igual. El servidor lo repite (SQL 9).
+function payLockMsg(u) {
+  if (!u || u.role !== 'client' || u.isPlaceholder || !u.paymentDue || !db.settings.payBlockBooking) return '';
+  const now = new Date(), mk = monthKey(now);
+  if ((u.paymentMonth || '') >= mk && now.getDate() < monthlyDueDay(now)) return '';
+  return `Tu cuota de ${monthName(u.paymentMonth || mk)} no está al día, así que de momento no puedes reservar ni cambiarte de clase. Págala en el centro o habla con Rafa y podrás volver a reservar al momento. Tus clases fijas siguen como están.`;
+}
 function saveDB() {
   try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { console.warn('No se pudo guardar', e); }
 }
@@ -557,6 +567,8 @@ function book(userId, sessionId) {
   if (!u || !s) return { ok: false, msg: 'Datos no válidos' };
   const ps = planStatus(u);
   if (ps.blocked) return ps;
+  const lock = payLockMsg(u);
+  if (lock) return { ok: false, payLock: true, msg: lock };
   if (userBookingIn(userId, sessionId)) return { ok: false, msg: 'Ya estás apuntad@ a esta clase.' };
   if (!canSeeSession(userId, s)) return { ok: false, msg: 'Esta clase es solo para un grupo concreto.' };
   if (s.cancelled) return { ok: false, msg: 'Esta clase ha sido cancelada.' };
@@ -660,6 +672,7 @@ function promoteWaitlist(sessionId) {
     if (freeSpots(s) <= 0) break;
     if (b.status !== 'waitlist') continue;
     const u = getUser(b.userId);
+    if (payLockMsg(u)) continue;   // cuota pendiente con el bloqueo activo: se salta y sigue en la lista sin entrar
     const cu = canUseFor(u, s);
     if (cu.ok) {
       spendCredit(u);
@@ -907,7 +920,11 @@ function recordPayment(userId, month, { paidAt, method, base, iva, note, status 
     : { status: 'paid', paidAt: paidAt || dateKey(new Date()), method: method || p.method || 'Efectivo', base: b, iva: i, total: withIva(b, i), note: note ?? p.note ?? '' });
   if (saveFee && status !== 'absent') { u.fee = b; u.feeIva = i; }
   if (month >= monthKey()) {
-    if (u.paymentDue && (u.paymentMonth || monthKey()) <= month) { u.paymentDue = false; u.paymentAnswer = null; u.paymentAnsweredAt = null; }
+    if (u.paymentDue && (u.paymentMonth || monthKey()) <= month) {
+      const wasLocked = !!payLockMsg(u);
+      u.paymentDue = false; u.paymentAnswer = null; u.paymentAnsweredAt = null;
+      if (wasLocked) promoteMemberWaitlists(userId);   // se desbloquea: puede entrar desde sus listas de espera
+    }
     if ((u.paymentMonth || '') < month) u.paymentMonth = month;   // para que no se le vuelva a marcar ese mes
   }
   if (!noSave) saveDB();

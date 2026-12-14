@@ -763,3 +763,4 @@ h1, h2, h3 { margin: 0; line-height: 1.2; font-family: var(--f-display); letter-
 .pr-list { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
 .pr-item { cursor: pointer; padding: 10px 12px; }
 .pr-item input { width: 20px; height: 20px; flex: none; }
+.pay-lock-note { margin: -4px 0 12px; background: var(--danger-bg); border-color: transparent; }

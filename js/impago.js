@@ -115,3 +115,18 @@ Object.assign(actions, {
     render();
   },
 });
+
+// ---------- Bloqueo de reservas con cuota pendiente ----------
+// Aviso al socio cuando intenta reservar o cambiarse de clase sin tener la cuota al día (payLockMsg en store.js)
+function openPayLock(msg) {
+  const u = me();
+  openModal(`<div class="pay-pop">
+      <div class="pay-pop-ic">🚫</div>
+      <h2>No puedes hacer cambios</h2>
+      <p>${esc(msg)}</p>
+      <p class="muted small">Si ya la has pagado, díselo al centro y lo apuntamos enseguida.</p>
+      <div class="pay-pop-actions">
+        ${u && u.paymentDue && !u.paymentAnswer ? '<button class="btn block" data-a="pay-pop-answer" data-v="stay">Sigo con vosotros, la pago en el centro</button>' : ''}
+        <button class="btn primary block" data-a="close">Entendido</button></div>
+    </div>`, 'pay-pop-modal');
+}
