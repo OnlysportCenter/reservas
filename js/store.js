@@ -55,6 +55,16 @@ function monthlyDueDay(d = new Date()) {
   const s = db.settings, ex = Number((s.autoMonthlyDayByMonth || {})[d.getMonth() + 1]);
   return ex >= 1 && ex <= 28 ? ex : (Number(s.autoMonthlyDay) || 1);
 }
+// Bloqueo de reservas con cuota pendiente (Ajustes › «Bloquear reservas con cuota pendiente»).
+// Bloquea si la cuota está pendiente y: es de un mes anterior, o ya ha llegado el día de aviso de este mes.
+// Solo frena reservar y apuntarse a listas de espera (o sea, cambiarse de clase); quitarse sí puede,
+// y sus clases fijas siguen. El administrador puede apuntarle igual. El servidor lo repite (SQL 9).
+function payLockMsg(u) {
+  if (!u || u.role !== 'client' || u.isPlaceholder || !u.paymentDue || !db.settings.payBlockBooking) return '';
+  const now = new Date(), mk = monthKey(now);
+  if ((u.paymentMonth || '') >= mk && now.getDate() < monthlyDueDay(now)) return '';
+  return `Tu cuota de ${monthName(u.paymentMonth || mk)} no está al día, así que de momento no puedes reservar ni cambiarte de clase. Págala en el centro y podrás volver a reservar al momento. Tus clases fijas siguen como están.`;
+}
 function saveDB() {
   try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { console.warn('No se pudo guardar', e); }
 }
@@ -557,6 +567,8 @@ function book(userId, sessionId) {
   if (!u || !s) return { ok: false, msg: 'Datos no válidos' };
   const ps = planStatus(u);
   if (ps.blocked) return ps;
+  const lock = payLockMsg(u);
+  if (lock) return { ok: false, payLock: true, msg: lock };
   if (userBookingIn(userId, sessionId)) return { ok: false, msg: 'Ya estás apuntad@ a esta clase.' };
   if (!canSeeSession(userId, s)) return { ok: false, msg: 'Esta clase es solo para un grupo concreto.' };
   if (s.cancelled) return { ok: false, msg: 'Esta clase ha sido cancelada.' };

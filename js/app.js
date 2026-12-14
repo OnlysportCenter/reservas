@@ -253,6 +253,9 @@ const planDesc = p => p.type === 'weekly' ? `${p.perWeek} clases cada semana · 
 // Aviso de cuota pendiente (con respuesta: sigo / me doy de baja)
 function paymentBanner(u) {
   if (!u.paymentDue) return '';
+  return paymentBannerCard(u) + (payLockMsg(u) ? `<div class="card small pay-lock-note">🚫 Hasta que esté pagada no puedes reservar ni cambiarte de clase. Tus clases fijas siguen como están.</div>` : '');
+}
+function paymentBannerCard(u) {
   const m = monthName(u.paymentMonth);
   if (u.paymentAnswer) return `<div class="card pay-banner answered">
       <div>💶 Cuota de <b>${m}</b> pendiente de pago. ${u.paymentAnswer === 'stay' ? 'Nos has dicho que <b>sigues</b>: recuerda pagarla en el centro.' : 'Nos has dicho que <b>te das de baja</b>. ¡Gracias por entrenar con nosotros!'}</div>
@@ -1508,6 +1511,7 @@ function viewAdminSettings() {
       <p class="small" style="margin:6px 0 10px">${payDueDaysInfo()}</p>
       <label class="check"><input type="checkbox" name="autoMonthlyEmail" ${s.autoMonthlyEmail ? 'checked' : ''}> ✉️ Avisar también por correo (si no, solo en la app)</label>
       <p class="muted small" style="margin-top:-4px">Tú ves las respuestas en Hoy. A quien ya hayas marcado como pagado ese mes no se le vuelve a marcar. Si lo activas a mitad de mes, empieza a funcionar el mes que viene.</p>
+      <label class="check pay-auto"><input type="checkbox" name="payBlockBooking" ${s.payBlockBooking ? 'checked' : ''}> 🚫 <span><b>Bloquear reservas con cuota pendiente</b><br><span class="muted small">Desde el día de aviso de cada mes, quien tenga la cuota pendiente no puede reservar ni cambiarse de clase (le sale un aviso). Sí puede quitarse de sus clases, y sus clases fijas siguen. Tú puedes apuntarle desde el panel. Al marcarle como pagado o «No viene», se desbloquea al momento. Funciona aunque el aviso automático esté apagado.</span></span></label>
       <div class="row wrap" style="margin-bottom:14px"><button type="button" class="btn" data-a="pay-remind">📣 Enviar aviso de pago a mano</button></div>
       <button class="btn primary" type="submit">Guardar ajustes</button>
     </form>
@@ -1603,8 +1607,11 @@ const actions = {
   },
 
   book: async (d, el) => {
+    const lock = payLockMsg(me());
+    if (lock) return openPayLock(lock);   // cuota pendiente: no deja reservar ni cambiarse (js/impago.js)
     el.disabled = true;
     const r = await book(state.userId, d.id);
+    if (r.payLock || /cuota .* no está al día/.test(r.msg || '')) { render(); return openPayLock(r.msg); }
     toast(r.msg, r.ok ? (r.waitlist ? '' : 'ok') : 'err');
     render();
   },
@@ -2003,6 +2010,7 @@ const forms = {
       weeklyLimit: Number(f.get('weeklyLimit')), emailOnPromote: f.get('emailOnPromote') === 'on', onePerDay: f.get('onePerDay') === 'on', noshowPenalty: Number(f.get('noshowPenalty')), silentAdminAdd: f.get('silentAdminAdd') === 'on', quietMode: f.get('quietMode') === 'on',
       hiddenWeekdays: [0, 1, 2, 3, 4, 5, 6].filter(w => !f.getAll('showDay').map(Number).includes(w)),
       autoMonthlyDue: f.get('autoMonthlyDue') === 'on', autoMonthlyDay: Math.min(28, Math.max(1, Number(f.get('autoMonthlyDay')) || 1)), autoMonthlyEmail: f.get('autoMonthlyEmail') === 'on',
+      payBlockBooking: f.get('payBlockBooking') === 'on',
       autoMonthlyDayByMonth: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), Number(f.get('dayM' + (i + 1)))]).filter(([, v]) => v >= 1 && v <= 28)),
     });
     saveDB();
