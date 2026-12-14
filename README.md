@@ -135,6 +135,8 @@ todas las listas cada 15 minutos.
 - Desde el día de aviso del mes (o siempre, si la cuota pendiente es de un mes anterior), el socio no puede reservar ni
   apuntarse a listas de espera: le sale «No puedes hacer cambios…». Sí puede quitarse; sus clases fijas siguen.
 - El administrador puede apuntarle desde el panel. Al marcarle como pagado o «No viene», se desbloquea al momento.
+- Listas de espera: si se libera una plaza y el primero está bloqueado, se le salta y entra el siguiente al día
+  (el bloqueado sigue en la lista). Al pagar, entra si aún hay hueco.
 - En el servidor lo frena un disparador en las reservas (actualización 9 de la base de datos), para que no se salte desde el móvil.
 
 ## Modo servidor (Supabase + GitHub Pages + Gmail)
