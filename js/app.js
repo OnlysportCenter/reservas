@@ -946,8 +946,10 @@ function openProspectForm(id) {
 }
 
 function viewAdminClients() {
-  const tabs = `<div class="tabs"><button class="${state.clientsTab !== 'prospects' ? 'active' : ''}" data-a="clients-tab" data-t="clients">Clientes (${realClients().length})</button>
+  const tabs = `<div class="tabs"><button class="${!['prospects', 'access'].includes(state.clientsTab) ? 'active' : ''}" data-a="clients-tab" data-t="clients">Clientes (${realClients().length})</button>
+    <button class="${state.clientsTab === 'access' ? 'active' : ''}" data-a="clients-tab" data-t="access">📱 En la app (${realClients().filter(c => c.active && c.authId).length})</button>
     <button class="${state.clientsTab === 'prospects' ? 'active' : ''}" data-a="clients-tab" data-t="prospects">📝 Nuevos en espera (${(db.prospects || []).length})</button></div>`;
+  if (state.clientsTab === 'access') return viewAppAccess(tabs);
   if (state.clientsTab === 'prospects') return `
     <div class="page-title"><h1>Nuevos en espera</h1><button class="btn primary" data-a="prospect-edit">${icon('plus', 'width="18" height="18"')}Añadir persona</button></div>
     ${tabs}

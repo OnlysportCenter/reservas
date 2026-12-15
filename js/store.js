@@ -156,6 +156,10 @@ function seedDB() {
       planId: plan.id, credits: plan.credits,
       paymentDue: i === 4 || i === 9, paymentMonth: i === 4 || i === 9 ? monthKey() : null, paymentAnswer: i === 9 ? 'leave' : null,
       planExpires: null, createdAt: exp(-30 - i * 5),
+      // datos de ejemplo para «En la app»: unos entraron solos (QR), otros tras la invitación, otros invitados sin entrar
+      authId: [0, 1, 2, 5, 6, 9].includes(i) ? 'demo-' + i : null,
+      invitedAt: [5, 6, 3, 10, 12].includes(i) ? addDays(today, -6 + i % 3).toISOString() : null,
+      claimedAt: [0, 1, 2, 5, 6, 9].includes(i) ? addDays(today, -i % 5).toISOString() : null,
     });
   });
 

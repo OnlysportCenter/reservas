@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app, abrirla sin conexión y recibir notificaciones push.
-const CACHE = 'reservas-v63';
-const FILES = ['./', './index.html', './css/fonts.css', './css/styles.css', './js/store.js', './js/app.js', './js/brand.js', './js/import.js', './js/pagos.js', './js/turnos.js', './js/entrenos.js', './js/personal.js', './js/avisos.js', './js/push.js', './js/impago.js', './js/config.js', './js/vendor/supabase.min.js', './js/remote.js', './manifest.json', './icons/icon-192.png', './icons/apple-touch-icon.png'];
+const CACHE = 'reservas-v64';
+const FILES = ['./', './index.html', './css/fonts.css', './css/styles.css', './js/store.js', './js/app.js', './js/brand.js', './js/import.js', './js/pagos.js', './js/turnos.js', './js/entrenos.js', './js/personal.js', './js/avisos.js', './js/push.js', './js/impago.js', './js/acceso.js', './js/config.js', './js/vendor/supabase.min.js', './js/remote.js', './manifest.json', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 // La versión nueva entra en funcionamiento enseguida (sin esperar a cerrar la app), para que
 // ningún móvil se quede con un service worker antiguo que no sabe enseñar las notificaciones.
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });

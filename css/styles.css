@@ -972,3 +972,23 @@ p, .small, .muted, .meta, .set-txt small, .set-note, .notif, .toast, .empty div 
   .spinner { animation: spin 1.6s linear infinite !important; animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 }
 :root[data-theme="dark"] .session.is-booked .booked-pill, :root[data-theme="dark"] .session.is-booked .pill.ok { color: #0E0E0D; }
+
+/* ---------- Clientes › En la app (js/acceso.js) ---------- */
+.acc-hero { margin-bottom: 12px; padding: 16px 18px; }
+.acc-hero-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.acc-big { font-family: var(--f-display); font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.acc-big small { font-size: 18px; font-weight: 700; color: var(--muted); margin-left: 2px; }
+.acc-pct { font-family: var(--f-display); font-size: 22px; font-weight: 700; color: var(--ok); font-variant-numeric: tabular-nums; }
+.acc-bar { display: flex; gap: 3px; height: 10px; margin-top: 12px; border-radius: 99px; overflow: hidden; background: var(--surface-2); }
+.acc-bar i { display: block; height: 100%; background: var(--k); min-width: 6px; }
+.acc-bar i.rest { background: transparent; min-width: 0; }
+.acc-kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out; }
+.acc-kpi:active { transform: scale(.97); }
+.acc-kpi.on { border-color: var(--k); box-shadow: 0 0 0 1.5px var(--k) inset; }
+.acc-kpi .kpi-ic { font-size: 20px; }
+.acc-kpi .v { font-variant-numeric: tabular-nums; }
+.acc-row { gap: 10px; }
+.acc-row .grow { cursor: pointer; }
+.acc-pill { white-space: nowrap; flex: none; }
+@media (max-width: 420px) { .acc-pill { font-size: 11px; padding: 3px 7px; } }
+.acc-note { margin-top: 12px; }
