@@ -992,3 +992,16 @@ p, .small, .muted, .meta, .set-txt small, .set-note, .notif, .toast, .empty div 
 .acc-pill { white-space: nowrap; flex: none; }
 @media (max-width: 420px) { .acc-pill { font-size: 11px; padding: 3px 7px; } }
 .acc-note { margin-top: 12px; }
+
+/* ---------- Pausa de reservas y botón Actualizar ---------- */
+.pause-banner { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border-radius: var(--radius-card, 18px);
+  background: linear-gradient(135deg, color-mix(in srgb, #2F5D8A 14%, var(--surface)), color-mix(in srgb, #2F5D8A 6%, var(--surface)));
+  border: 1px solid color-mix(in srgb, #2F5D8A 30%, transparent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; text-wrap: pretty; }
+.pause-banner b { display: block; font-family: var(--f-display); font-size: 15.5px; margin-bottom: 2px; }
+.pause-ic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: color-mix(in srgb, #2F5D8A 16%, var(--surface)); }
+.shell.paused .client-session .act .btn, .shell.paused .session .act .btn { opacity: .5; filter: saturate(.4); }
+.pause-pop-ic { background: color-mix(in srgb, #2F5D8A 14%, var(--surface)) !important; border-color: #2F5D8A !important; box-shadow: 0 0 0 6px color-mix(in srgb, #2F5D8A 10%, transparent) !important; }
+.pause-bar { background: color-mix(in srgb, #2F5D8A 12%, var(--surface)); color: var(--text); border-color: color-mix(in srgb, #2F5D8A 30%, transparent); }
+.refresh-btn svg { transition: transform 300ms var(--ease-out, ease-out); }
+.refresh-btn.spinning svg { animation: spin .8s linear infinite; }
+@media (max-width: 360px) { .topbar .icon-btn { min-width: 40px; } }

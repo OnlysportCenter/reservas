@@ -65,6 +65,18 @@ function payLockMsg(u) {
   if ((u.paymentMonth || '') >= mk && now.getDate() < monthlyDueDay(now)) return '';
   return `Tu cuota de ${monthName(u.paymentMonth || mk)} no está al día, así que de momento no puedes reservar ni cambiarte de clase. Págala en el centro o habla con Rafa y podrás volver a reservar al momento. Tus clases fijas siguen como están.`;
 }
+// Pausa de reservas (Ajustes › Reservas): mientras está activa, los socios ven la app pero no pueden reservar,
+// cancelar, cambiarse ni apuntarse a la lista de espera. El administrador sí. Se acaba sola el día «hasta».
+const PAUSE_MSG_DEFAULT = 'Las reservas desde la app empiezan en enero. Hasta entonces, apúntate en el centro o habla con Rafa.';
+function bookingPauseOn(d = new Date()) {
+  const s = db.settings;
+  if (!s.bookingPause) return false;
+  return !s.bookingPauseUntil || dateKey(d) < s.bookingPauseUntil;   // el día «hasta» ya no aplica
+}
+function pauseMsg(u) {
+  if (!u || u.role !== 'client' || u.isPlaceholder || !bookingPauseOn()) return '';
+  return (db.settings.bookingPauseMsg || '').trim() || PAUSE_MSG_DEFAULT;
+}
 function saveDB() {
   try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { console.warn('No se pudo guardar', e); }
 }
@@ -569,6 +581,8 @@ const refundCredit = u => { if (!isWeekly(u) && u.credits !== null) u.credits +=
 function book(userId, sessionId) {
   const u = getUser(userId), s = getSession(sessionId);
   if (!u || !s) return { ok: false, msg: 'Datos no válidos' };
+  const pz = pauseMsg(u);
+  if (pz) return { ok: false, paused: true, msg: pz };
   const ps = planStatus(u);
   if (ps.blocked) return ps;
   const lock = payLockMsg(u);
@@ -640,6 +654,8 @@ function cancelBooking(bookingId) {
   const b = getBooking(bookingId);
   if (!b) return { ok: false, msg: 'Reserva no encontrada' };
   const s = getSession(b.sessionId), u = getUser(b.userId);
+  const pz = pauseMsg(u);
+  if (pz) return { ok: false, paused: true, msg: pz };
   if (b.status === 'waitlist') { b.status = 'cancelled'; saveDB(); return { ok: true, msg: 'Has salido de la lista de espera.' }; }
   if (sessionStart(s) <= new Date()) return { ok: false, msg: 'No se puede cancelar una clase que ya ha empezado.' };
   const late = isLateCancel(s);

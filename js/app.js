@@ -126,14 +126,15 @@ function render() {
     'a-board': viewBoard, 'a-settings': viewAdminSettings, 'a-pay': () => viewAdminPayments(), 'a-turns': () => viewAdminTurns(), 'a-wk': () => viewAdminWorkouts(), 'a-pt': () => viewAdminPersonal(),
   };
   $('#app').innerHTML = `
-    <div class="shell ${u.role}">
+    <div class="shell ${u.role} ${u.role === 'client' && pauseMsg(u) ? 'paused' : ''}">
       <header class="topbar">
         <div class="brand">${brandMark(34)}${brandName()} ${u.role === 'admin' ? '<span class="role-tag">ADMIN</span>' : ''}</div>
+        ${u.role === 'client' ? `<button class="icon-btn refresh-btn" data-a="refresh-data" aria-label="Actualizar" title="Actualizar">${icon('refresh')}</button>` : ''}
         ${u.role === 'client' ? `<button class="icon-btn bell-btn ${unread ? 'has-unread' : ''}" data-a="notifs" aria-label="${unread ? `${unread} notificaciones sin leer` : 'Notificaciones'}">${icon('bell')}${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}</button>` : ''}
         ${u.role === 'admin' ? `<button class="icon-btn" data-a="admin-theme" aria-label="Cambiar a modo ${document.documentElement.dataset.theme === 'dark' ? 'claro' : 'oscuro'}" title="Modo ${document.documentElement.dataset.theme === 'dark' ? 'claro' : 'oscuro'} (solo en este ordenador)">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>` : ''}
         <button class="icon-btn" data-a="logout" aria-label="Salir" title="Cerrar sesión">${icon('out')}</button>
       </header>
-      <main class="content">${u.role === 'admin' ? quietBar() : ''}${(views[state.view] || views[nav[0][0]])()}</main>
+      <main class="content">${u.role === 'admin' ? quietBar() + pauseBar() : ''}${(views[state.view] || views[nav[0][0]])()}</main>
       <nav class="bottomnav">${nav.map(([v, ic, l]) => `<button class="${state.view === v ? 'active' : ''} ${u.role === 'admin' && !ADMIN_MAIN.includes(v) ? 'nav-extra' : ''}" data-a="nav" data-v="${v}">${icon(ic)}<span>${l}</span></button>`).join('')}
         ${u.role === 'admin' ? (() => { const cur = nav.find(([v]) => v === state.view && !ADMIN_MAIN.includes(v));
           return `<button class="nav-more ${cur ? 'active' : ''}" data-a="nav-more" aria-label="Más secciones">${icon(cur ? cur[1] : 'menu')}<span>${cur ? cur[2] : 'Más'}</span></button>`; })() : ''}</nav>
@@ -300,6 +301,7 @@ function viewClientBook() {
     <div class="hello">${now.getHours() < 14 ? 'Buenos días' : now.getHours() < 21 ? 'Buenas tardes' : 'Buenas noches'}, <em>${esc((u.name || '').trim().split(/\s+/)[0])}</em><small>Reserva tu próxima clase</small></div>
     <div class="page-title"><h1>Reservar clase</h1>
       <div class="row">${weekInfo(u)}</div></div>
+    ${pauseBanner(u)}
     ${paymentBanner(u)}
     ${window.pushAskCard?.(u) || ''}
     ${!ps.ok ? `<div class="card" style="background:${ps.blocked ? 'var(--danger-bg)' : 'var(--warn-bg)'};border-color:transparent;margin-bottom:12px">${ps.blocked ? '🔒 ' : ''}${esc(ps.msg)}</div>` : ''}
@@ -354,6 +356,7 @@ function viewClientMine() {
   const statusPill = b => ({ booked: '<span class="pill ok">Reservada</span>', waitlist: `<span class="pill warn">En espera · nº ${waitlistPosition(b)}</span>`, attended: '<span class="pill ok">Asististe</span>', noshow: '<span class="pill danger">No asististe</span>' }[attendStatus(b)]);
   return `
     <div class="page-title"><h1>Mis clases</h1></div>
+    ${pauseBanner(u)}
     <div class="tabs"><button class="${state.mineTab === 'next' ? 'active' : ''}" data-a="mine-tab" data-t="next">Próximas (${next.length})</button>
       <button class="${state.mineTab === 'past' ? 'active' : ''}" data-a="mine-tab" data-t="past">Historial</button></div>
     <div class="stack">
@@ -612,6 +615,24 @@ const addNotify = (email = true, app = true) => quietMode() ? notifyChecks() : `
       <button type="button" class="btn sm" data-a="silent-toggle">Volver a avisar</button></div>`
   : `${notifyChecks(email, app)}<button type="button" class="silent-link" data-a="silent-toggle">🔕 No avisar a nadie cuando apunto yo</button>`}</div>`;
 // Franja arriba de todas las páginas del administrador cuando no se avisa a nadie
+// Pausa de reservas: franja para el socio, aviso al tocar un botón y recordatorio en el panel
+const pauseBanner = u => { const m = pauseMsg(u); return m ? `<div class="pause-banner" role="status"><span class="pause-ic">⏸️</span><div><b>Reservas en pausa</b><div>${esc(m)}</div></div></div>` : ''; };
+const pauseBar = () => bookingPauseOn() ? `<div class="quiet-bar pause-bar">⏸️ <span><b>Reservas en pausa</b> para los socios${db.settings.bookingPauseUntil ? ` hasta el ${fmtDateLong(db.settings.bookingPauseUntil)}` : ''}. Tú puedes apuntar y quitar gente.</span><button class="btn sm" data-a="nav" data-v="a-settings">Ajustes</button></div>` : '';
+function openPauseInfo(msg) {
+  openModal(`<div class="pay-pop"><div class="pay-pop-ic pause-pop-ic">⏸️</div><h2>Reservas en pausa</h2><p>${esc(msg)}</p>
+    <div class="pay-pop-actions"><button class="btn primary block" data-a="close">Entendido</button></div></div>`, 'pay-pop-modal');
+}
+// Botón «Actualizar» del socio: vuelve a cargar los datos (como mucho una vez cada 3,5 s)
+let lastRefresh = 0;
+async function refreshData(el) {
+  if (Date.now() - lastRefresh < 3500 || el?.classList.contains('spinning')) return;
+  lastRefresh = Date.now();
+  el?.classList.add('spinning');
+  try { if (typeof window.reloadData === 'function') await window.reloadData(); else loadDB(); }
+  catch (e) { el?.classList.remove('spinning'); return toast('No se ha podido actualizar. Revisa la conexión.', 'err'); }
+  await new Promise(r => setTimeout(r, 350));   // que se vea girar aunque cargue al instante
+  render(); toast('Actualizado', 'ok');
+}
 const quietBar = () => quietMode() ? `<div class="quiet-bar">🔕 <span><b>No avisar a nadie</b> está activado: ningún socio recibe correos ni avisos.</span><button class="btn sm" data-a="quiet-toggle">Volver a avisar</button></div>` : '';
 function toggleQuiet() {
   if (quietMode()) {
@@ -1494,6 +1515,14 @@ function viewAdminSettings() {
 
     <form data-form="settings" data-sec="reservas avisos cuotas">
       <div data-sec="reservas">
+        ${setHead('⏸️', 'Pausa de reservas')}
+        <div class="card set-card">
+          ${setSwitch('bookingPause', s.bookingPause, 'Pausar reservas de los socios', 'Pueden entrar y ver sus clases, pero no reservar, cancelar, cambiarse ni apuntarse a la lista de espera. Tú sí puedes desde el panel.', '⏸️')}
+          <div class="field" style="margin-top:12px"><label>Mensaje que ven</label>
+            <textarea name="bookingPauseMsg" rows="3" style="min-height:88px">${esc(s.bookingPauseMsg || PAUSE_MSG_DEFAULT)}</textarea></div>
+          <div class="field"><label>Se quita sola el día (opcional)</label><input name="bookingPauseUntil" type="date" value="${esc(s.bookingPauseUntil ?? '2027-01-01')}"></div>
+          <p class="set-info">${s.bookingPause ? (bookingPauseOn() ? `⏸️ <b>Activa</b>${s.bookingPauseUntil ? ` hasta el ${fmtDateLong(s.bookingPauseUntil)} (ese día ya pueden reservar)` : ' hasta que la quites'}.` : '✅ Ya ha terminado: llegó su fecha de fin.') : 'Ahora los socios reservan con normalidad.'}</p>
+        </div>
         ${setHead('🗓️', 'Publicación de clases')}
         <div class="card set-card">
           <div class="field"><label>¿Cuándo ven los socios las clases?</label>
@@ -1660,6 +1689,7 @@ const actions = {
     pg.querySelectorAll('.set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.t === d.t));
     window.scrollTo(0, 0);
   },
+  'refresh-data': (d, el) => refreshData(el),
   'pay-answer': async (d, el) => {
     el.disabled = true;
     const r = await answerPayment(state.userId, d.v);
@@ -1667,6 +1697,8 @@ const actions = {
   },
 
   book: async (d, el) => {
+    const pz = pauseMsg(me());
+    if (pz) return openPauseInfo(pz);   // reservas en pausa (Ajustes › Reservas)
     const lock = payLockMsg(me());
     if (lock) return openPayLock(lock);   // cuota pendiente: no deja reservar ni cambiarse (js/impago.js)
     el.disabled = true;
@@ -1676,6 +1708,8 @@ const actions = {
     render();
   },
   'cancel-booking': async d => {
+    const pz = pauseMsg(me());
+    if (pz) return openPauseInfo(pz);
     const b = db.bookings.find(x => x.id === d.id), s = getSession(b.sessionId);
     const ct = getClassType(s.classTypeId).name;
     if (b.status === 'waitlist') { const r = await cancelBooking(d.id); toast(r.msg); return render(); }
@@ -2069,6 +2103,7 @@ const forms = {
       publishMode: f.get('publishMode'), publishWeekday: Number(f.get('publishWeekday')), publishTime: f.get('publishTime') || '20:00',
       weeklyLimit: Number(f.get('weeklyLimit')), emailOnPromote: f.get('emailOnPromote') === 'on', onePerDay: f.get('onePerDay') === 'on', noshowPenalty: Number(f.get('noshowPenalty')), silentAdminAdd: f.get('silentAdminAdd') === 'on', quietMode: f.get('quietMode') === 'on',
       hiddenWeekdays: [0, 1, 2, 3, 4, 5, 6].filter(w => !f.getAll('showDay').map(Number).includes(w)),
+      bookingPause: f.get('bookingPause') === 'on', bookingPauseMsg: (f.get('bookingPauseMsg') || '').trim(), bookingPauseUntil: f.get('bookingPauseUntil') || '',
       autoMonthlyDue: f.get('autoMonthlyDue') === 'on', autoMonthlyDay: Math.min(28, Math.max(1, Number(f.get('autoMonthlyDay')) || 1)), autoMonthlyEmail: f.get('autoMonthlyEmail') === 'on',
       payBlockBooking: f.get('payBlockBooking') === 'on',
       autoMonthlyDayByMonth: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), Number(f.get('dayM' + (i + 1)))]).filter(([, v]) => v >= 1 && v <= 28)),
