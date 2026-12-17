@@ -156,3 +156,13 @@ todas las listas cada 15 minutos.
 
 Toda la lógica de datos está en `js/store.js` para poder cambiarla por un servidor real
 sin rehacer las pantallas.
+
+## Arranque rápido (sw v67)
+- `sw.js` guarda los archivos de la app al instalarse y la abre desde el móvil, sin esperar a internet.
+  **Cada vez que se publica algo hay que subir `CACHE` en `sw.js`**: si no, los móviles siguen con la versión
+  anterior. Un archivo nuevo de la app hay que añadirlo también a `FILES`.
+- Los `<script>` llevan `defer`: con la política de seguridad en una etiqueta `<meta>`, Chrome no adelanta
+  la descarga de los scripts y los bajaba de uno en uno (11 s en 4G lenta antes de pintar nada).
+- El socio ve al momento lo último que descargó (`localStorage` `reservas_cache_socio`, solo lo suyo y solo
+  de su sesión; se borra al salir) y se actualiza por detrás (`html.stale` hace girar el botón de actualizar).
+  El administrador no guarda copia.

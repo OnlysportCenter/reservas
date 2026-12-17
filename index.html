@@ -13,6 +13,8 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Reservas">
+  <!-- Se abre ya la conexión con el servidor de datos mientras se descarga la app -->
+  <link rel="preconnect" href="https://jxgalzkncsttgjijnpfi.supabase.co" crossorigin>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -20,21 +22,23 @@
   <div id="app"></div>
   <div id="modal-root"></div>
   <div id="toast-root"></div>
-  <script src="js/store.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/brand.js"></script>
-  <script src="js/import.js"></script>
-  <script src="js/pagos.js"></script>
-  <script src="js/turnos.js"></script>
-  <script src="js/entrenos.js"></script>
-  <script src="js/personal.js"></script>
-  <script src="js/avisos.js"></script>
-  <script src="js/push.js"></script>
-  <script src="js/instalar.js"></script>
-  <script src="js/impago.js"></script>
-  <script src="js/acceso.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/vendor/supabase.min.js"></script>
-  <script src="js/remote.js"></script>
+  <!-- «defer»: el móvil pide todos los archivos a la vez (con la política de seguridad en una etiqueta meta,
+       Chrome no los adelanta y los bajaba de uno en uno) y los ejecuta en este mismo orden -->
+  <script defer src="js/store.js"></script>
+  <script defer src="js/app.js"></script>
+  <script defer src="js/brand.js"></script>
+  <script defer src="js/import.js"></script>
+  <script defer src="js/pagos.js"></script>
+  <script defer src="js/turnos.js"></script>
+  <script defer src="js/entrenos.js"></script>
+  <script defer src="js/personal.js"></script>
+  <script defer src="js/avisos.js"></script>
+  <script defer src="js/push.js"></script>
+  <script defer src="js/instalar.js"></script>
+  <script defer src="js/impago.js"></script>
+  <script defer src="js/acceso.js"></script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/vendor/supabase.min.js"></script>
+  <script defer src="js/remote.js"></script>
 </body>
 </html>
