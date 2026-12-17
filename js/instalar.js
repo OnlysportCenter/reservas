@@ -22,9 +22,11 @@ const isMobileDevice = () => isIOS() || isAndroid();
 const iosVer = () => { const m = ua().match(/OS (\d+)_(\d+)/); return m ? [Number(m[1]), Number(m[2])] : [0, 0]; };
 const iosAtLeast = (a, b) => { const [x, y] = iosVer(); return x > a || (x === a && y >= b); };
 // Navegadores dentro de otras apps (Instagram, Facebook, Google…): ahí no se puede instalar
-const inAppBrowser = () => /FBAN|FBAV|Instagram|Line\/|GSA\/|Snapchat|TikTok|musical_ly|; wv\)/i.test(ua());
+const inAppBrowser = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|WhatsApp|Line\/|GSA\/|Snapchat|TikTok|musical_ly|BytedanceWebview|LinkedInApp|Pinterest|Twitter|; wv\)/i.test(ua());
 const iosBrowser = () => /CriOS/.test(ua()) ? 'Chrome' : /EdgiOS/.test(ua()) ? 'Edge' : /FxiOS/.test(ua()) ? 'Firefox' : inAppBrowser() ? 'app' : 'Safari';
 const IOS_ADD = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+// Abrir esta misma página en Chrome desde el navegador de otra app (Android)
+const chromeIntent = () => `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
 const DOTS = '<b style="font-size:17px;line-height:0">⋮</b>';
 
 if (isStandalone()) document.documentElement.classList.add('standalone');
@@ -42,8 +44,9 @@ function installHow() {
   if (INSTALL.installed) return `<div class="install-ok">✅ <b>¡Instalada!</b> Cierra el navegador y abre <b>Reservas</b> desde tu pantalla de inicio. Entra allí con tu correo.</div>`;
   if (isIOS()) {
     const br = iosBrowser();
-    if (br === 'app') return `<p class="install-p">Estás dentro de otra app (Instagram, Google…). Abre esta página en <b>Safari</b>: toca el menú <b>···</b> (arriba o abajo a la derecha) y elige «Abrir en Safari» o «Abrir en el navegador» (o copia el enlace y pégalo en Safari).</p>
-      <button class="btn block" data-a="install-copy">Copiar el enlace</button>`;
+    if (br === 'app') return `<div class="install-warn">⚠️ <b>Ábrelo en Safari.</b> Estás dentro de otra app (Instagram, WhatsApp, Google…) y desde aquí no se puede instalar.</div>
+      <p class="install-p">Toca el menú <b>···</b> (arriba o abajo a la derecha) y elige «Abrir en Safari» o «Abrir en el navegador». Si no sale, copia el enlace y pégalo en Safari.</p>
+      <button class="btn block" data-a="install-copy" style="margin-top:10px">📋 Copiar el enlace</button>`;
     // Desde iOS 16.4, Chrome y Edge también pueden añadir a la pantalla de inicio
     if (br !== 'Safari' && !(iosAtLeast(16, 4) && (br === 'Chrome' || br === 'Edge'))) return `<p class="install-p">En iPhone solo se puede instalar desde <b>Safari</b>. Abre esta página en Safari y sigue los pasos.</p>
       <button class="btn block" data-a="install-copy">Copiar el enlace</button>`;
@@ -55,12 +58,19 @@ function installHow() {
   }
   if (INSTALL.prompt) return `<button class="btn primary block install-btn" data-a="install-now">📲 Instalar la app</button>
     <p class="muted small install-p">Después ábrela desde el icono de tu pantalla de inicio y entra allí con tu correo.</p>`;
-  const samsung = /SamsungBrowser/.test(ua());
-  return `<ol class="install-steps">
-    ${samsung ? '<li>Toca el menú <b>≡</b> (abajo a la derecha).</li><li>Elige <b>Añadir página a › Pantalla de inicio</b>.</li>'
-      : `<li>Toca el menú ${DOTS} (arriba a la derecha).</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li>`}
+  // Android dentro de otra app (Instagram, Facebook, WhatsApp, TikTok…): no se puede instalar
+  if (inAppBrowser()) return `<div class="install-warn">⚠️ <b>Ábrelo en Chrome.</b> Estás dentro de otra app (Instagram, WhatsApp, TikTok…) y desde aquí no se puede instalar.</div>
+    <a class="btn primary block install-btn" href="${chromeIntent()}">Abrir en Chrome</a>
+    <button class="btn block" data-a="install-copy" style="margin-top:8px">📋 Copiar el enlace</button>
+    <p class="muted small install-p">Si el botón no hace nada, toca el menú ${DOTS} de arriba y elige «Abrir en Chrome» (o «Abrir en el navegador»), o pega el enlace en Chrome.</p>`;
+  const steps = /SamsungBrowser/.test(ua())
+    ? '<li>Toca el menú <b>≡</b> (abajo a la derecha).</li><li>Elige <b>Añadir página a › Pantalla de inicio</b> (o <b>Instalar</b> si sale en la barra de la dirección).</li>'
+    : /Firefox\//.test(ua())
+    ? `<li>Toca el menú ${DOTS} (arriba o abajo a la derecha).</li><li>Elige <b>Añadir a pantalla de inicio</b> (o <b>Instalar</b>) y confirma.</li>`
+    : `<li>Toca el menú ${DOTS} (arriba a la derecha).</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b> y confirma.</li>`;
+  return `<ol class="install-steps">${steps}
     <li>Abre <b>Reservas</b> desde el icono nuevo y entra allí con tu correo.</li></ol>
-    ${inAppBrowser() ? '<p class="muted small install-p">Si estás dentro de otra app (Instagram, Gmail…), ábrela antes en Chrome.</p>' : ''}`;
+    <p class="muted small install-p">¿No te sale? Ábrela en <b>Chrome</b>: es donde mejor se instala.</p>`;
 }
 
 // Pantalla antes del correo (la usa renderLogin de remote.js)
