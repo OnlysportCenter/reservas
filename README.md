@@ -166,3 +166,13 @@ sin rehacer las pantallas.
 - El socio ve al momento lo último que descargó (`localStorage` `reservas_cache_socio`, solo lo suyo y solo
   de su sesión; se borra al salir) y se actualiza por detrás (`html.stale` hace girar el botón de actualizar).
   El administrador no guarda copia.
+
+## Panel del administrador más rápido (sw v68)
+- WhatsApp y push se descargan a la vez que el resto; las tablas de más de 1000 filas (reservas) piden sus
+  páginas de 4 en 4 a la vez.
+- `ensure_sessions` solo vuelve a descargar todo si ha creado clases (antes, cada vez que se abría el panel).
+- Se recuerda el papel de la sesión (`reservas_ultimo_rol`, sin datos): si fue administrador, sus datos se
+  piden a la vez que se comprueba quién es. **No** se guarda copia de los datos del administrador: son de todos
+  los socios y los guardados del panel van por diferencias, así que una copia parcial podría acabar borrando filas.
+- En móvil los campos de texto van a 16 px: con menos, el iPhone amplía la página al escribir y se queda
+  ampliada (contenido cortado por la derecha).

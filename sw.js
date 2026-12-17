@@ -2,7 +2,7 @@
 // Arranque rápido: los archivos de la app se guardan al instalar esta versión y se sirven desde el móvil
 // (sin esperar a internet). Cada vez que se publica algo hay que subir el número de CACHE: el móvil ve que
 // sw.js ha cambiado, descarga la versión nueva entera y la usa a partir de la siguiente vez que se abra.
-const CACHE = 'reservas-v67';
+const CACHE = 'reservas-v68';
 const FILES = ['./', './index.html', './css/fonts.css', './css/styles.css', './js/store.js', './js/app.js', './js/brand.js', './js/import.js', './js/pagos.js', './js/turnos.js', './js/entrenos.js', './js/personal.js', './js/avisos.js', './js/push.js', './js/instalar.js', './js/impago.js', './js/acceso.js', './js/config.js', './js/vendor/supabase.min.js', './js/remote.js', './manifest.json', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon-192.png?v=2', './icons/apple-touch-icon.png?v=2',
   './fonts/figtree-400-latin.woff2', './fonts/figtree-500-latin.woff2', './fonts/figtree-600-latin.woff2', './fonts/figtree-700-latin.woff2',
   './fonts/poppins-500-latin.woff2', './fonts/poppins-600-latin.woff2', './fonts/poppins-700-latin.woff2', './fonts/poppins-800-latin.woff2'];

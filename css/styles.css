@@ -1026,3 +1026,12 @@ a.install-btn { text-decoration: none; display: flex; justify-content: center; }
 
 /* Arranque rápido: mientras se actualizan los datos guardados de la última vez, gira el botón de actualizar */
 html.stale .refresh-btn svg { animation: spin .8s linear infinite; }
+
+/* ---------- iPhone: sin zoom al escribir ---------- */
+/* Safari amplía la página al tocar un campo con letra de menos de 16 px y, en la app instalada, se queda
+   ampliada: la cabecera, las tarjetas y los botones de la derecha salen cortados. Con 16 px no amplía. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+}
+/* Por si algo se sale de ancho, que no ensanche la página entera (clip no rompe la cabecera fija) */
+.shell, .login { overflow-x: clip; }
