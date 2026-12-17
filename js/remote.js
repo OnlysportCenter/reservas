@@ -457,7 +457,9 @@
             <button class="btn ghost sm" data-a="login-mode" data-m="code">Entrar con un código</button>
             <button class="btn ghost sm" data-a="login-forgot">He olvidado la contraseña</button>
           </div>`
+        : !s.sent && window.installGate?.() ? window.installScreenHTML()
         : !s.sent ? `
+          ${window.installHintHTML?.() || ''}
           <p class="muted">Escribe tu email y te enviaremos un código para entrar. Sin contraseñas.</p>
           <form data-form="login-code-send">
             <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="email" inputmode="email" value="${esc(s.email)}" placeholder="tu@email.com"></div>
@@ -500,6 +502,8 @@
     }
     role = data.role;
     state.userId = data.id;
+    // se cierra el teclado del código y la página vuelve arriba (si no, el iPhone puede dejarla desplazada)
+    try { document.activeElement?.blur?.(); window.scrollTo(0, 0); } catch (e) {}
     $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
     await (role === 'admin' ? loadAdmin() : loadClient());
     if (role !== 'admin') { try { await detectPush(); } catch (e) { window.PUSH_DB = false; } }
@@ -509,6 +513,7 @@
     if (role === 'admin') ensureSessions();
     subscribe();
     render();
+    window.scrollTo(0, 0);
   }
 
   Object.assign(actions, {
