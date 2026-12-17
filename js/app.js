@@ -92,6 +92,8 @@ function init() {
 // Re-render sin perder el scroll ni lo que se está escribiendo en el buscador
 function liveRender() {
   if (document.activeElement?.matches('input, textarea, select')) return;
+  // En pleno rebote del scroll (iPhone) no se repinta: es lo que dejaba la cabecera a media pantalla
+  if (window.scrollY < 0) { clearTimeout(liveRender.t); liveRender.t = setTimeout(liveRender, 400); return; }
   const y = window.scrollY;
   const strip = document.querySelector('.daystrip')?.scrollLeft;
   render();
@@ -303,7 +305,7 @@ function viewClientBook() {
       <div class="row">${weekInfo(u)}</div></div>
     ${pauseBanner(u)}
     ${paymentBanner(u)}
-    ${window.pushAskCard?.(u) || ''}
+    ${window.pushAskCard?.(u) || window.installCard?.(u) || ''}
     ${!ps.ok ? `<div class="card" style="background:${ps.blocked ? 'var(--danger-bg)' : 'var(--warn-bg)'};border-color:transparent;margin-bottom:12px">${ps.blocked ? '🔒 ' : ''}${esc(ps.msg)}</div>` : ''}
     ${(() => { const w = db.bookings.filter(b => b.userId === u.id && b.status === 'waitlist' && sessionStart(getSession(b.sessionId)) > now).length;
       return w ? `<div class="card small" style="background:var(--warn-bg);border-color:transparent;margin-bottom:12px">⏳ Estás en lista de espera en <b>${w}</b> ${w === 1 ? 'clase' : 'clases'}. Entrarás en la primera que se libere${isWeekly(u) ? ' y, si con ella completas tus clases de la semana, te quitaremos de las demás' : ''}.</div>` : ''; })()}
