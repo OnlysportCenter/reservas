@@ -209,6 +209,11 @@
   // El socio solo descarga lo que usa: las clases que puede ver (desde el lunes de esta semana hasta
   // donde llega la antelación), su historial reciente, su ficha, sus grupos y los últimos avisos.
   async function loadClient() {
+    const d = await fetchClient();
+    applyClient(d);
+    saveClientCache(d);
+  }
+  async function fetchClient() {
     const histFrom = dateKey(addDays(new Date(), -35));
     const [settings, plans, cts, sched, me, mine, anns, notifs] = await Promise.all([
       loadSettings(),
@@ -243,10 +248,28 @@
     sched.forEach(t => { t.members = mineSet.has(t.id) && myId ? [myId] : []; t.allowed = t.allowed_me && myId ? [myId] : []; delete t.mine; delete t.allowed_me; });
     const sesIds = new Set(sessions.map(s => s.id));
     const bookings = mine.filter(b => sesIds.has(b.session_id)).map(b => ({ ...b, wait_position: b.wait_position }));
-    applyLoaded(settings, { plans, classTypes: cts, schedule: sched, users: me, sessions, bookings, announcements: anns, notifications: notifs, emails: [], prospects: [], payments: [], cashMoves: [], workouts: [], exercises: [], ptClients: [], ptSessions: [], importLogs: [] });
     const st = Object.fromEntries(stats.map(x => [x.session_id, { booked: x.booked, waitlist: x.waitlist }]));
-    db.sessions.forEach(s => s.stats = st[s.id] || { booked: 0, waitlist: 0 });
+    return { settings, raw: { plans, classTypes: cts, schedule: sched, users: me, sessions, bookings, announcements: anns, notifications: notifs }, st };
   }
+  function applyClient(d) {
+    applyLoaded(d.settings, d.raw);
+    db.sessions.forEach(s => s.stats = d.st[s.id] || { booked: 0, waitlist: 0 });
+  }
+  // ---------- Arranque rápido del socio ----------
+  // Lo último que se descargó (solo lo suyo: su ficha, sus reservas, las clases y los avisos) se guarda en
+  // este móvil. Al abrir la app se enseña al momento y se actualiza por detrás. Nunca para el administrador.
+  const CACHE_KEY = 'reservas_cache_socio';
+  const storedAuthId = () => { try { return JSON.parse(localStorage.getItem(sb.auth.storageKey) || 'null')?.user?.id || null; } catch (e) { return null; } };
+  function saveClientCache(d) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, at: Date.now(), authId: storedAuthId(), userId: state.userId, ...d })); } catch (e) {}
+  }
+  function readClientCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      return c && c.v === 1 && c.authId && c.authId === storedAuthId() && Date.now() - c.at < 14 * 864e5 ? c : null;
+    } catch (e) { return null; }
+  }
+  const clearClientCache = () => { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} };
   function applyLoaded(settings, raw) {
     const fresh = { version: 2, settings, emails: [], notifications: [] };
     snapshot = {};
@@ -490,28 +513,39 @@
       <p class="muted small">${esc(msg || '')}</p>
       <button class="btn primary block" data-a="retry-load">Reintentar</button></div></div>`;
   }
-  async function afterSignIn() {
+  async function afterSignIn(quiet) {
     const { data, error } = await sb.rpc('claim_member');
     if (error) throw error;                       // error de conexión: se reintenta, no se cierra la sesión
     if (!data) {
       // el email no está dado de alta (o la ficha está desactivada): solo entonces se sale
+      clearClientCache(); document.documentElement.classList.remove('stale'); role = null; state.userId = null;
       await sb.auth.signOut();
       toast('Ese email no está dado de alta en el centro. Pregunta en recepción.', 'err');
       loginStep = freshStep();
       return renderLogin();
     }
+    // «quiet»: ya se ven los datos guardados de este mismo socio; se actualizan sin quitarlos de la pantalla
+    quiet = quiet && data.role === 'client' && state.userId === data.id;
     role = data.role;
     state.userId = data.id;
-    // se cierra el teclado del código y la página vuelve arriba (si no, el iPhone puede dejarla desplazada)
-    try { document.activeElement?.blur?.(); window.scrollTo(0, 0); } catch (e) {}
-    $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
-    await (role === 'admin' ? loadAdmin() : loadClient());
-    if (role !== 'admin') { try { await detectPush(); } catch (e) { window.PUSH_DB = false; } }
+    if (!quiet) {
+      // se cierra el teclado del código y la página vuelve arriba (si no, el iPhone puede dejarla desplazada)
+      try { document.activeElement?.blur?.(); window.scrollTo(0, 0); } catch (e) {}
+      $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
+    }
+    // los datos y la comprobación de las notificaciones push van a la vez (antes, una detrás de otra)
+    await Promise.all([
+      role === 'admin' ? loadAdmin() : loadClient(),
+      role !== 'admin' ? detectPush().catch(() => { window.PUSH_DB = false; }) : null,
+    ]);
+    if (role === 'admin') clearClientCache();
     applyBrand();
-    state.view = role === 'admin' ? 'a-today' : 'c-book';
-    state.date = dateKey(new Date());
     if (role === 'admin') ensureSessions();
     subscribe();
+    document.documentElement.classList.remove('stale');
+    if (quiet) return liveRenderSafe();
+    state.view = role === 'admin' ? 'a-today' : 'c-book';
+    state.date = dateKey(new Date());
     render();
     window.scrollTo(0, 0);
   }
@@ -567,6 +601,7 @@
     if (window.PUSH_DB && typeof window.pushOnLogout === 'function') await window.pushOnLogout();
     if (channel) sb.removeChannel(channel);
     await sb.auth.signOut();
+    clearClientCache();
     role = null; state.userId = null; closeModal();
     loginStep = freshStep();
     renderLogin();
@@ -574,25 +609,58 @@
 
   window.init = async function () {
     applyBrand();
-    $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
-    try {
-      // la marca del centro se ve también en la pantalla de entrada
-      const { data: s } = await sb.from('settings').select('data').eq('id', 1).maybeSingle();
-      db = { settings: s?.data || { centerName: 'Onlysport Center' }, users: [], plans: [], classTypes: [], schedule: [], sessions: [], bookings: [], announcements: [], notifications: [], emails: [] };
-      applyBrand();
-    } catch (e) { /* sin sesión las tablas no se pueden leer: se usa la marca por defecto */ }
-    if (!db) db = { settings: { centerName: 'Onlysport Center' }, users: [], plans: [], classTypes: [], schedule: [], sessions: [], bookings: [], announcements: [], notifications: [], emails: [] };
+    const blankDB = () => ({ settings: { centerName: 'Onlysport Center' }, users: [], plans: [], classTypes: [], schedule: [], sessions: [], bookings: [], announcements: [], notifications: [], emails: [] });
     sb.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setTimeout(() => openModal(`${modalHead('Nueva contraseña')}
         <form data-form="new-password"><div class="field"><label>Contraseña nueva</label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
         <button class="btn primary block" type="submit">Guardar</button></form>`), 300);
     });
-    let session = null;
-    try { ({ data: { session } } = await sb.auth.getSession()); } catch (e) { console.error(e); }
+    // Socio con sesión guardada y datos de la última vez: se enseñan YA y se actualizan por detrás
+    // (html.stale hace girar el botón de actualizar mientras tanto).
+    let painted = false;
+    const cached = readClientCache();
+    if (cached) {
+      try {
+        role = 'client'; state.userId = cached.userId;
+        applyClient(cached); applyBrand();
+        state.view = 'c-book'; state.date = dateKey(new Date());
+        document.documentElement.classList.add('stale');
+        render();
+        painted = true;
+      } catch (e) { console.error(e); role = null; state.userId = null; db = null; document.documentElement.classList.remove('stale'); }
+    }
+    if (!painted) {
+      if (!db) db = blankDB();
+      $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
+    }
+    let session = null, sessErr = null;
+    try { ({ data: { session }, error: sessErr } = await sb.auth.getSession()); } catch (e) { console.error(e); sessErr = e; }
+    const offlinePainted = e => { console.error(e); document.documentElement.classList.remove('stale'); toast('Sin conexión: ves los datos de la última vez', 'err'); };
     // hay sesión guardada → se entra directamente (sin pedir código). Si falla la conexión, se reintenta.
-    if (session) { try { await afterSignIn(); } catch (e) { console.error(e); renderOffline(e.message); } }
-    else renderLogin();
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (session) {
+      try { await afterSignIn(painted); }
+      catch (e) { if (painted && role) offlinePainted(e); else { console.error(e); renderOffline(e.message); } }
+    } else if (painted && sessErr) {
+      offlinePainted(sessErr);          // no se pudo renovar la sesión por falta de conexión: se sigue viendo lo guardado
+    } else {
+      if (painted) { clearClientCache(); role = null; state.userId = null; document.documentElement.classList.remove('stale'); }
+      db = blankDB();
+      try {
+        // la marca del centro se ve también en la pantalla de entrada (solo hace falta si no hay sesión)
+        const { data: s } = await sb.from('settings').select('data').eq('id', 1).maybeSingle();
+        if (s?.data) { db.settings = s.data; applyBrand(); }
+      } catch (e) { /* se usa la marca por defecto */ }
+      renderLogin();
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // La app se abre con los archivos guardados en el móvil. Si mientras tanto se ha publicado una versión nueva,
+      // se recarga cuando el socio sale de la app (nunca a mitad de algo ni durante la entrada con el código).
+      const hadSW = !!navigator.serviceWorker.controller;
+      let updated = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) updated = true; });
+      document.addEventListener('visibilitychange', () => { if (document.hidden && updated && role === 'client' && !$('#modal-root').innerHTML) location.reload(); });
+    }
     // Por si se pierde el tiempo real (móvil en reposo): al volver a la app se recarga (si hace más de 20 s
     // de la última vez) y, con la app abierta, un repaso cada 2 min (administrador) o 4 min (socios).
     let lastLoad = Date.now();

@@ -1023,3 +1023,6 @@ p, .small, .muted, .meta, .set-txt small, .set-note, .notif, .toast, .empty div 
 .install-hint { font-size: 13.5px; padding: 10px 12px; margin: 4px 0 12px; border-radius: 12px; background: var(--surface-2); }
 .install-warn { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); line-height: 1.45; }
 a.install-btn { text-decoration: none; display: flex; justify-content: center; }
+
+/* Arranque rápido: mientras se actualizan los datos guardados de la última vez, gira el botón de actualizar */
+html.stale .refresh-btn svg { animation: spin .8s linear infinite; }
