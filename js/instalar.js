@@ -135,8 +135,10 @@ if (isStandalone() && navigator.storage && navigator.storage.persist) navigator.
     const off = bar ? bar.getBoundingClientRect().top : 0;
     const vv = window.visualViewport;
     const vvOff = vv && vv.scale <= 1.01 ? vv.offsetTop : 0;   // con zoom de dos dedos no se toca
-    if (y < 0 || off > 1 || vvOff > 1) {
-      const to = Math.max(0, y);
+    // App instalada en el móvil: la página no se desplaza nunca (solo el contenido de en medio), así que va a 0
+    const fixed = typeof scrollBox === 'function' && !!scrollBox();
+    if (y < 0 || off > 1 || vvOff > 1 || (fixed && y > 0)) {
+      const to = fixed ? 0 : Math.max(0, y);
       window.scrollTo(0, to + 1);   // un empujón: con el mismo valor algunos iPhone no se mueven
       window.scrollTo(0, to);
     }

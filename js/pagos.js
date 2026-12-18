@@ -485,7 +485,7 @@ document.addEventListener('change', e => {
 Object.assign(actions, {
   'pay-tab': d => { state.payTab = d.t; render(); },
   'cash-day': d => { state.cashDate = Number(d.d) === 0 ? dateKey(new Date()) : dateKey(addDays(parseKey(state.cashDate || dateKey(new Date())), Number(d.d))); render(); },
-  'cash-goto': d => { state.cashDate = d.d; state.payTab = 'day'; render(); window.scrollTo(0, 0); },
+  'cash-goto': d => { state.cashDate = d.d; state.payTab = 'day'; render(); setScrollY(0); },
   'cash-quick': d => {
     const f = document.querySelector('[data-form="cashmove"]'); if (!f) return;
     f.querySelector(`[name=kind][value="${d.k}"]`).checked = true;

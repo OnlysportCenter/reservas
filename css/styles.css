@@ -1033,5 +1033,20 @@ html.stale .refresh-btn svg { animation: spin .8s linear infinite; }
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
 }
-/* Por si algo se sale de ancho, que no ensanche la página entera (clip no rompe la cabecera fija) */
-.shell, .login { overflow-x: clip; }
+
+/* ---------- App instalada en el móvil: la página no se mueve ---------- */
+/* En el iPhone, con la app instalada, la página entera podía quedarse desplazada (rebote, inercia, teclado)
+   y lo que va fijo se veía fuera de sitio: la cabecera a media pantalla (socio) o la barra de abajo flotando
+   (administrador). Ahora la página no se desplaza nunca: cabecera arriba, barra abajo y solo se mueve el
+   contenido de en medio. En el navegador y en el PC sigue como siempre. */
+@media (max-width: 899px) {
+  /* solo con el panel o la app del socio a la vista (la pantalla de entrada sí se desplaza, por el teclado) */
+  html.standalone:has(.shell), html.standalone:has(.shell) body { height: 100%; overflow: hidden; }
+  html.standalone .shell { position: fixed; inset: 0; min-height: 0; padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
+  html.standalone .shell > .topbar, html.standalone .shell > .bottomnav { position: relative; inset: auto; flex: none; }
+  html.standalone .shell > .content { flex: 1 1 auto; min-height: 0; width: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 28px; }
+  html.standalone .bulk-bar, html.standalone .set-tabs { top: -16px; }   /* pegadas justo debajo de la cabecera */
+  html.standalone .set-save { bottom: 12px; }
+  html.standalone #toast-root { bottom: calc(90px + env(safe-area-inset-bottom)); }
+  html.standalone .save-error { bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
