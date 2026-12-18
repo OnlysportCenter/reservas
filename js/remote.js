@@ -89,12 +89,17 @@
     return !error;
   }
   // El administrador ve qué socios tienen algún móvil con push (para la vista previa de «Anular clases»)
-  async function loadPushSubs() {
-    try {
-      const rows = await fetchAll(() => sb.from('push_subscriptions').select('id, member_id, user_agent, last_ok_at, created_at').order('id'));
+  const fetchPushSubs = () => fetchAll(() => sb.from('push_subscriptions').select('id, member_id, user_agent, last_ok_at, created_at').order('id'));
+  function applyPushSubs(rows) {
+    if (Array.isArray(rows)) {
       db.pushSubs = rows.map(r => ({ id: r.id, userId: r.member_id, ua: r.user_agent, lastOkAt: r.last_ok_at, createdAt: r.created_at }));
       window.PUSH_DB = true;
-    } catch (e) { window.PUSH_DB = false; db.pushSubs = []; }
+    } else { window.PUSH_DB = false; db.pushSubs = []; }
+  }
+  async function loadPushSubs() {
+    let rows = null;
+    try { rows = await fetchPushSubs(); } catch (e) { rows = null; }
+    applyPushSubs(rows);
   }
   const pushLive = () => window.PUSH_DB && !!db?.settings?.pushEnabled;
   // Da un toque a la función para que mande ya lo que haya en cola (si no, lo hace la tarea cada minuto)
@@ -157,13 +162,15 @@
     return r;
   };
 
+  // El servidor da como mucho 1000 filas por consulta. Si la primera página viene llena, las siguientes
+  // se piden de 4 en 4 a la vez (antes, una detrás de otra: las reservas del administrador eran 4 viajes).
   async function fetchAll(build) {
-    const out = []; const step = 1000;
-    for (let from = 0; ; from += step) {
-      const { data, error } = await build().range(from, from + step - 1);
-      if (error) throw error;
-      out.push(...data);
-      if (data.length < step) break;
+    const step = 1000;
+    const page = async from => { const { data, error } = await build().range(from, from + step - 1); if (error) throw error; return data; };
+    const out = await page(0);
+    for (let next = step; out.length === next; next += 4 * step) {
+      const pages = await Promise.all([0, 1, 2, 3].map(i => page(next + i * step)));
+      for (const d of pages) { out.push(...d); if (d.length < step) return out; }
     }
     return out;
   }
@@ -174,8 +181,13 @@
     if (error) throw error;
     return data.data;
   }
-  async function loadAdmin() {
+  async function loadAdmin(pre) { applyAdmin(await (pre || fetchAdmin())); }
+  async function fetchAdmin() {
     const from = dateKey(addDays(new Date(), -60));
+    // WhatsApp y push van a la vez que todo lo demás (antes, después y una detrás de otra). Si sus tablas no
+    // existen en el servidor, su error se guarda y no para la carga.
+    const soft = pr => pr.then(v => v, e => ({ error: e }));
+    const waP = soft(loadWaRows()), pushP = soft(fetchPushSubs());
     const [settings, plans, cts, sched, members, sessions, bookings, anns, notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs] = await Promise.all([
       loadSettings(),
       fetchAll(() => sb.from('plans').select('*').order('id')),
@@ -198,13 +210,17 @@
     ]);
     bookings.forEach(b => delete b.sessions);
     const raw = { plans, classTypes: cts, schedule: sched, users: members, sessions, bookings, announcements: anns, notifications: notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs };
+    const [wa, push] = await Promise.all([waP, pushP]);
+    return { settings, raw, wa, push };
+  }
+  function applyAdmin({ settings, raw, wa, push }) {
     // ¿Está aplicada la actualización de WhatsApp? (columnas en members y las dos tablas nuevas)
-    if (members.some(m => 'whatsapp_optin' in m)) {
-      try { Object.assign(raw, await loadWaRows()); enableWaTables(); }
-      catch (e) { console.warn('Avisos por WhatsApp: faltan tablas en el servidor', e); }
+    if (raw.users.some(m => 'whatsapp_optin' in m)) {
+      if (wa && !wa.error) { Object.assign(raw, wa); enableWaTables(); }
+      else console.warn('Avisos por WhatsApp: faltan tablas en el servidor', wa && wa.error);
     }
     applyLoaded(settings, raw);
-    await loadPushSubs();
+    applyPushSubs(push && !push.error ? push : null);
   }
   // El socio solo descarga lo que usa: las clases que puede ver (desde el lunes de esta semana hasta
   // donde llega la antelación), su historial reciente, su ficha, sus grupos y los últimos avisos.
@@ -346,7 +362,12 @@
   window.generateReminders = function () {};              // los recordatorios los crea el servidor
   window.ensureSessions = function () {
     if (role !== 'admin') return;
-    enqueue(async () => { await flushNow(); const { error } = await sb.rpc('ensure_sessions'); if (error) throw error; await loadAdmin(); liveRenderSafe(); });
+    enqueue(async () => {
+      await flushNow();
+      const { data: n, error } = await sb.rpc('ensure_sessions'); if (error) throw error;
+      // antes se volvía a descargar todo siempre (también al abrir el panel); ahora solo si se han creado clases
+      if (Number(n) > 0) { await loadAdmin(); liveRenderSafe(); }
+    });
   };
 
   // Acciones de los clientes: las hace el servidor
@@ -513,12 +534,18 @@
       <p class="muted small">${esc(msg || '')}</p>
       <button class="btn primary block" data-a="retry-load">Reintentar</button></div></div>`;
   }
+  // Solo se recuerda el papel (administrador o socio) de esta sesión, ningún dato.
+  const ROLE_KEY = 'reservas_ultimo_rol';
   async function afterSignIn(quiet) {
+    let early = null;
+    try { if (localStorage.getItem(ROLE_KEY) === 'admin:' + storedAuthId()) early = fetchAdmin(); } catch (e) {}
+    if (early) early.catch(() => {});     // si al final no es administrador, se descarta sin avisar
     const { data, error } = await sb.rpc('claim_member');
     if (error) throw error;                       // error de conexión: se reintenta, no se cierra la sesión
     if (!data) {
       // el email no está dado de alta (o la ficha está desactivada): solo entonces se sale
-      clearClientCache(); document.documentElement.classList.remove('stale'); role = null; state.userId = null;
+      clearClientCache(); try { localStorage.removeItem(ROLE_KEY); } catch (e) {}
+      document.documentElement.classList.remove('stale'); role = null; state.userId = null;
       await sb.auth.signOut();
       toast('Ese email no está dado de alta en el centro. Pregunta en recepción.', 'err');
       loginStep = freshStep();
@@ -534,8 +561,9 @@
       $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
     }
     // los datos y la comprobación de las notificaciones push van a la vez (antes, una detrás de otra)
+    try { localStorage.setItem(ROLE_KEY, data.role + ':' + storedAuthId()); } catch (e) {}
     await Promise.all([
-      role === 'admin' ? loadAdmin() : loadClient(),
+      role === 'admin' ? loadAdmin(early) : loadClient(),
       role !== 'admin' ? detectPush().catch(() => { window.PUSH_DB = false; }) : null,
     ]);
     if (role === 'admin') clearClientCache();
@@ -601,7 +629,7 @@
     if (window.PUSH_DB && typeof window.pushOnLogout === 'function') await window.pushOnLogout();
     if (channel) sb.removeChannel(channel);
     await sb.auth.signOut();
-    clearClientCache();
+    clearClientCache(); try { localStorage.removeItem(ROLE_KEY); } catch (e) {}
     role = null; state.userId = null; closeModal();
     loginStep = freshStep();
     renderLogin();
