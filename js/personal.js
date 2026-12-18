@@ -485,8 +485,8 @@ Object.assign(actions, {
   'pt-new': () => { state.ptKind = null; openPtClientForm(null); },
   'pt-edit': d => { state.ptKind = null; openPtClientForm(d.id); },
   'pt-kind': (d, el) => { state.ptKind = d.k; const f = el.closest('form'); openPtClientForm(f.dataset.id || null); },
-  'pt-open': d => { state.ptClient = d.id; state.ptTab = 'sessions'; state.ptEx = null; state.search = ''; render(); window.scrollTo(0, 0); },
-  'pt-back': () => { state.ptClient = null; render(); window.scrollTo(0, 0); },
+  'pt-open': d => { state.ptClient = d.id; state.ptTab = 'sessions'; state.ptEx = null; state.search = ''; render(); setScrollY(0); },
+  'pt-back': () => { state.ptClient = null; render(); setScrollY(0); },
   'pt-tab': d => { state.ptTab = d.t; render(); },
   'pt-ex': d => { state.ptEx = d.k; render(); },
   'pt-inactive': () => { state.ptShowInactive = !state.ptShowInactive; render(); },
@@ -539,5 +539,5 @@ Object.assign(forms, {
     saveDB(); closeModal(); toast('Cliente guardado', 'ok'); render();
   },
   'pt-session': () => { savePtSession(); closeModal(); toast('✅ Sesión guardada', 'ok'); render(); },
-  'pt-import': f => { const n = runPtImport(f.get('target')); closeModal(); toast(`✅ ${n} sesiones importadas`, 'ok'); render(); window.scrollTo(0, 0); },
+  'pt-import': f => { const n = runPtImport(f.get('target')); closeModal(); toast(`✅ ${n} sesiones importadas`, 'ok'); render(); setScrollY(0); },
 });

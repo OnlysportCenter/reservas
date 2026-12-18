@@ -557,7 +557,7 @@
     state.userId = data.id;
     if (!quiet) {
       // se cierra el teclado del código y la página vuelve arriba (si no, el iPhone puede dejarla desplazada)
-      try { document.activeElement?.blur?.(); window.scrollTo(0, 0); } catch (e) {}
+      try { document.activeElement?.blur?.(); setScrollY(0); } catch (e) {}
       $('#app').innerHTML = '<div class="login"><div class="card loading-card" role="status"><span class="spinner" aria-hidden="true"></span>Cargando…</div></div>';
     }
     // los datos y la comprobación de las notificaciones push van a la vez (antes, una detrás de otra)
@@ -575,7 +575,7 @@
     state.view = role === 'admin' ? 'a-today' : 'c-book';
     state.date = dateKey(new Date());
     render();
-    window.scrollTo(0, 0);
+    setScrollY(0);
   }
 
   Object.assign(actions, {

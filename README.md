@@ -176,3 +176,8 @@ sin rehacer las pantallas.
   los socios y los guardados del panel van por diferencias, así que una copia parcial podría acabar borrando filas.
 - En móvil los campos de texto van a 16 px: con menos, el iPhone amplía la página al escribir y se queda
   ampliada (contenido cortado por la derecha).
+
+## App instalada: la página no se mueve (sw v69)
+- En el móvil con la app instalada (`html.standalone`, menos de 900 px) la página no se desplaza: cabecera arriba,
+  barra abajo y solo se desplaza `.shell > .content`. Para desplazar desde JS usar `getScrollY()` / `setScrollY()`
+  (app.js), nunca `window.scrollTo`: en la app instalada no mueven nada.

@@ -221,7 +221,7 @@ function setTurnDays(userId, time, add = [], remove = []) {
   add.forEach(w => { const t = db.schedule.find(s => s.time === time && s.weekday === w); if (t && !(t.members || []).includes(userId)) addGroupMember(t.id, userId, { email: false, app: false }); });
   saveDB();
 }
-const keepScroll = fn => { const y = window.scrollY; fn(); render(); window.scrollTo(0, y); };
+const keepScroll = fn => { const y = getScrollY(); fn(); render(); setScrollY(y); };
 const daysOf = str => String(str).split('').map(Number);
 
 document.addEventListener('input', e => {
@@ -282,8 +282,8 @@ function printTurns() {
 Object.assign(actions, {
   'turns-empty': () => { state.turnsShowEmpty = !state.turnsShowEmpty; render(); },
   'turns-print': () => printTurns(),
-  'turn-open': d => { state.turnOpen = { time: d.t, days: d.d }; state.turnAddQ = ''; render(); window.scrollTo(0, 0); },
-  'turn-close': () => { state.turnOpen = null; state.turnAddQ = ''; render(); window.scrollTo(0, 0); },
+  'turn-open': d => { state.turnOpen = { time: d.t, days: d.d }; state.turnAddQ = ''; render(); setScrollY(0); },
+  'turn-close': () => { state.turnOpen = null; state.turnAddQ = ''; render(); setScrollY(0); },
   'turn-add': d => {
     const u = getUser(d.id);
     state.turnAddQ = ''; keepScroll(() => setTurnDays(d.id, d.t, daysOf(d.d)));
@@ -299,6 +299,6 @@ Object.assign(actions, {
     confirmModal('Quitar del turno', `¿Quitar a <b>${esc(u.name)}</b> del turno de las ${hhmm(d.t)} (${daysOf(d.d).map(w => DAY_LETTER[w]).join('-')})? Se le cancelan en silencio sus próximas clases de esos días. No se le avisa.`, `data-a="turn-remove-ok" data-id="${d.id}" data-t="${d.t}" data-d="${d.d}"`, 'Quitar');
   },
   'turn-remove-ok': d => { closeModal(); keepScroll(() => setTurnDays(d.id, d.t, [], daysOf(d.d))); toast('Quitado del turno (sin avisarle)', 'ok'); },
-  'turn-day': d => { const y = window.scrollY; toggleTurnDay(d.id, d.t, Number(d.w)); render(); window.scrollTo(0, y); },
-  'turns-noturn': () => { state.view = 'a-clients'; state.clientsTab = 'clients'; state.clientFilter = 'nogroup'; state.search = ''; render(); window.scrollTo(0, 0); },
+  'turn-day': d => { const y = getScrollY(); toggleTurnDay(d.id, d.t, Number(d.w)); render(); setScrollY(y); },
+  'turns-noturn': () => { state.view = 'a-clients'; state.clientsTab = 'clients'; state.clientFilter = 'nogroup'; state.search = ''; render(); setScrollY(0); },
 });

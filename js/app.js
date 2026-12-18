@@ -89,15 +89,28 @@ function init() {
   setInterval(() => { if (me() && !$('#modal-root').innerHTML) { loadDB(); liveRender(); } }, 20000);
 }
 
+// Dónde se desplaza la pantalla: en la app instalada del móvil, dentro de .content (la página no se mueve);
+// en el navegador y en el PC, la página entera.
+function scrollBox() {
+  const c = document.querySelector('.shell > .content');
+  return c && getComputedStyle(c).overflowY === 'auto' ? c : null;
+}
+function getScrollY() { const c = scrollBox(); return c ? c.scrollTop : window.scrollY; }
+function setScrollY(y) {
+  const c = scrollBox();
+  if (c) { c.scrollTop = y; if (window.scrollY) window.scrollTo(0, 0); }
+  else window.scrollTo(0, y);
+}
+
 // Re-render sin perder el scroll ni lo que se está escribiendo en el buscador
 function liveRender() {
   if (document.activeElement?.matches('input, textarea, select')) return;
   // En pleno rebote del scroll (iPhone) no se repinta: es lo que dejaba la cabecera a media pantalla
-  if (window.scrollY < 0) { clearTimeout(liveRender.t); liveRender.t = setTimeout(liveRender, 400); return; }
-  const y = window.scrollY;
+  if (getScrollY() < 0) { clearTimeout(liveRender.t); liveRender.t = setTimeout(liveRender, 400); return; }
+  const y = getScrollY();
   const strip = document.querySelector('.daystrip')?.scrollLeft;
   render();
-  window.scrollTo(0, y);
+  setScrollY(y);
   const ns = document.querySelector('.daystrip'); if (ns && strip) ns.scrollLeft = strip;
 }
 
@@ -920,7 +933,8 @@ function openBlockForm(userId) {
 // Resumen de cuotas pendientes para el panel «Hoy»
 const PAY_LABEL = { stay: ['✅ Sigue', 'ok'], leave: ['👋 Se da de baja', 'danger'] };
 function paymentSummaryHTML() {
-  const due = clients().filter(c => c.paymentDue);
+  // Mismo criterio que la tarjeta «Cuotas pendientes» de arriba: solo socios activos (no los dados de baja ni las plazas del centro)
+  const due = realClients().filter(c => c.active && c.paymentDue);
   if (!due.length) return '';
   const order = { leave: 0, null: 1, stay: 2 };
   due.sort((a, b) => (order[a.paymentAnswer] ?? 1) - (order[b.paymentAnswer] ?? 1) || a.name.localeCompare(b.name));
@@ -1656,7 +1670,7 @@ const actions = {
   'login-as': d => login(d.id),
   logout: () => logout(),
   'penalty-waive': d => { waivePenalty(d.id, parseKey(d.d), !!d.on); toast(d.on ? 'Penalización quitada para esa semana.' : 'Penalización aplicada de nuevo.'); openClient(d.id); },
-  nav: d => { if (state.view !== d.v) state.search = ''; state.view = d.v; if (d.v === 'c-book' || d.v === 'a-agenda') state.date = dateKey(new Date()); closeModal(); render(); window.scrollTo(0, 0); },
+  nav: d => { if (state.view !== d.v) state.search = ''; state.view = d.v; if (d.v === 'c-book' || d.v === 'a-agenda') state.date = dateKey(new Date()); closeModal(); render(); setScrollY(0); },
   'nav-more': () => openNavMore(),
   'reload-page': () => location.reload(),
   'nav-go': d => actions.nav(d),
@@ -1689,7 +1703,7 @@ const actions = {
     const pg = document.querySelector('.settings-page'); if (!pg) return render();
     pg.dataset.stab = d.t;
     pg.querySelectorAll('.set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.t === d.t));
-    window.scrollTo(0, 0);
+    setScrollY(0);
   },
   'refresh-data': (d, el) => refreshData(el),
   'pay-answer': async (d, el) => {
@@ -1783,7 +1797,7 @@ const actions = {
   'email-del': d => { db.emails = db.emails.filter(e => e.id !== d.id); saveDB(); openEmails(); render(); },
   'client-filter': d => { state.clientFilter = d.f; render(); },
   'clients-tab': d => { state.clientsTab = d.t; state.search = ''; state.selectMode = false; render(); },
-  'prospects-open': () => { state.view = 'a-clients'; state.clientsTab = 'prospects'; render(); window.scrollTo(0, 0); },
+  'prospects-open': () => { state.view = 'a-clients'; state.clientsTab = 'prospects'; render(); setScrollY(0); },
   'prospect-edit': d => openProspectForm(d.id),
   'prospect-del': d => confirmModal('Quitar de la lista', 'Esta persona saldrá de la lista de espera de nuevos.', `data-a="prospect-del-ok" data-id="${d.id}"`, 'Quitar'),
   'prospect-del-ok': d => { deleteProspect(d.id); closeModal(); render(); },
