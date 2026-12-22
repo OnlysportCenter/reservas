@@ -65,6 +65,8 @@ function viewPayQuotas() {
       ${nNone ? `<button class="${turn === 'none' ? 'active' : ''}" data-a="pay-turn" data-t="none">Sin turno <span>${nNone}</span></button>` : ''}
     </div>` : '';
   const isCurrent = mk === monthKey();
+  // ingresos sueltos de «Caja del día» del mes (no son cuotas: se muestran aparte)
+  const extraSales = cashSummary(mk).sales;
   const year = mk.slice(0, 4);
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${pad(i + 1)}`);
   const yearTotals = months.map(m => ({ m, t: monthSummary(m).total }));
@@ -91,7 +93,7 @@ function viewPayQuotas() {
       <button class="btn ghost" data-a="pay-month" data-d="1" aria-label="Mes siguiente">›</button>
     </div>
     <div class="grid-stats">
-      <div class="card kpi money" style="--k:#1F7A45"><div class="kpi-ic">💶</div><div><div class="v">${euro(sum.total)}</div><div class="l">Cobrado${sum.ivaTotal ? ` · IVA ${euro(sum.ivaTotal)}` : ''}</div></div></div>
+      <div class="card kpi money" style="--k:#1F7A45"><div class="kpi-ic">💶</div><div><div class="v">${euro(sum.total)}</div><div class="l">Cuotas cobradas${sum.ivaTotal ? ` · IVA ${euro(sum.ivaTotal)}` : ''}</div>${extraSales ? `<div class="l" style="margin-top:2px">+ otras ventas del mes: ${euro(extraSales)}</div>` : ''}</div></div>
       <div class="card kpi money" style="--k:#2F5D8A"><div class="kpi-ic">✅</div><div><div class="v">${sum.paidN}<small style="font-size:15px;color:var(--muted)">/${sum.payers}</small></div><div class="l">Han pagado</div></div></div>
       <div class="card kpi money" style="--k:#E8890C"><div class="kpi-ic">⏳</div><div><div class="v">${sum.pending.length}</div><div class="l">Pendientes · ${euro(sum.expected)}</div></div></div>
       <div class="card kpi money" style="--k:#6D4C9F"><div class="kpi-ic">🏖</div><div><div class="v">${sum.absent}</div><div class="l">No vienen este mes</div></div></div>
