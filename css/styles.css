@@ -1050,3 +1050,11 @@ html.stale .refresh-btn svg { animation: spin .8s linear infinite; }
   html.standalone #toast-root { bottom: calc(90px + env(safe-area-inset-bottom)); }
   html.standalone .save-error { bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
+
+/* Lista de espera: «Congelar» (solo administrador) */
+.sx-member.is-frozen { background: color-mix(in srgb, #DCEBFA 45%, transparent); }
+.sx-member.is-frozen .avatar.wl { background: #DCEBFA; color: #2F6FB0; }
+.frozen-tag { color: #2F6FB0; font-weight: 600; }
+.btn.freeze-btn { color: #2F6FB0; border-color: color-mix(in srgb, #2F6FB0 30%, var(--border)); background: transparent; }
+.btn.freeze-btn:hover { background: #DCEBFA; }
+.wl-acts { display: flex; gap: 6px; margin-left: auto; }

@@ -93,6 +93,7 @@ function migrate() {
   db.users.forEach(u => { if (!u.weekExtras) { u.weekExtras = {}; changed = true; } });
   db.users.forEach(u => { if (u.paymentDue === undefined) { u.paymentDue = false; u.paymentAnswer = null; changed = true; } });
   if (!db.prospects) { db.prospects = []; changed = true; }
+  if (!db.waitlistFreezes) { db.waitlistFreezes = []; changed = true; }
   if (!db.payments) { db.payments = []; changed = true; }
   if (!db.cashMoves) { db.cashMoves = []; changed = true; }
   if (!db.workouts) { db.workouts = []; changed = true; }
@@ -389,8 +390,23 @@ const clients = () => db.users.filter(u => u.role === 'client');
 const sessionsOn = key => db.sessions.filter(s => s.date === key).sort((a, b) => a.time.localeCompare(b.time));
 const bookedIn = sid => db.bookings.filter(b => b.sessionId === sid && ['booked', 'attended', 'noshow'].includes(b.status));
 const waitlistOf = sid => db.bookings.filter(b => b.sessionId === sid && b.status === 'waitlist').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-// (con servidor, el cliente recibe su puesto ya calculado en b.waitPosition)
-const waitlistPosition = b => b.waitPosition ?? (waitlistOf(b.sessionId).findIndex(x => x.id === b.id) + 1);
+// «Congelar» (solo administrador): la persona sigue en la lista y ve su número como siempre, pero no entra
+// sola cuando se libera plaza (entra el siguiente). No se le avisa de nada. Se guarda aparte (waitlistFreezes,
+// una fila por reserva) para que el socio no reciba ningún cambio en su reserva.
+const isFrozen = b => !!b && (db.waitlistFreezes || []).some(f => f.id === b.id);
+// Los congelados no ocupan sitio en el máximo de la lista ni en el número de los demás
+const activeWaitlistOf = sid => waitlistOf(sid).filter(b => !isFrozen(b));
+// Con servidor, el cliente recibe su puesto ya calculado en b.waitPosition.
+// Puesto: el congelado cuenta a todos los que se apuntaron antes que él (su número no se mueve porque
+// entren los de detrás); los demás no cuentan a los congelados (la cola avanza normal para ellos).
+const waitlistPosition = b => b.waitPosition ?? ((isFrozen(b) ? waitlistOf(b.sessionId) : activeWaitlistOf(b.sessionId)).findIndex(x => x.id === b.id) + 1);
+function setFrozen(bookingId, on) {
+  const b = getBooking(bookingId); if (!b || b.status !== 'waitlist') return;
+  db.waitlistFreezes = (db.waitlistFreezes || []).filter(f => f.id !== bookingId);
+  if (on) db.waitlistFreezes.push({ id: bookingId, createdAt: new Date().toISOString() });
+  else promoteWaitlist(b.sessionId);   // al descongelar vuelve a su sitio; si hay plaza libre, entra ya
+  saveDB();
+}
 const userBookingIn = (uid_, sid) => db.bookings.find(b => b.sessionId === sid && b.userId === uid_ && ['booked', 'waitlist', 'attended', 'noshow'].includes(b.status));
 // (con servidor, el cliente no ve las reservas de otros: usa el recuento s.stats)
 const freeSpots = s => Math.max(0, s.capacity - (s.stats ? s.stats.booked : bookedIn(s.id).length));
@@ -599,7 +615,7 @@ function book(userId, sessionId) {
   // En el segundo caso no gasta clase ni entra hasta que se quite de una de las suyas.
   if (freeSpots(s) <= 0 || !cu.ok) {
     if (!db.settings.waitlistEnabled) return cu.ok ? { ok: false, msg: 'La clase está completa.' } : cu;
-    if (waitlistOf(s.id).length >= db.settings.waitlistMax) return { ok: false, msg: 'La lista de espera está completa.' };
+    if (activeWaitlistOf(s.id).length >= db.settings.waitlistMax) return { ok: false, msg: 'La lista de espera está completa.' };
     const b = { id: uid(), sessionId, userId, status: 'waitlist', createdAt: new Date().toISOString(), reminded: false };
     db.bookings.push(b);
     saveDB();
@@ -691,6 +707,7 @@ function promoteWaitlist(sessionId) {
   for (const b of waitlistOf(sessionId)) {
     if (freeSpots(s) <= 0) break;
     if (b.status !== 'waitlist') continue;
+    if (isFrozen(b)) continue;     // congelada por el centro: sigue en la lista sin entrar (entra el siguiente)
     const u = getUser(b.userId);
     if (payLockMsg(u)) continue;   // cuota pendiente con el bloqueo activo: se salta y sigue en la lista sin entrar
     const cu = canUseFor(u, s);
