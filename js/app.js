@@ -18,6 +18,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const initials = n => n.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
 const me = () => getUser(state.userId);
 const isAdmin = () => me()?.role === 'admin';
+// «Congelar» en la lista de espera: en el modo prueba siempre; con servidor, solo si ya se pegó el SQL 12
+const canFreeze = () => !window.SERVER || !!window.FREEZE_DB;
 
 const ICONS = {
   cal: '<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
@@ -243,15 +245,21 @@ function clientDaysAhead() {
   const own = db.schedule.map(t => (t.visibleDays === null || t.visibleDays === undefined || t.visibleDays === '') ? 0 : Number(t.visibleDays));
   return Math.max(0, general, ...own);
 }
+// Plazas libres que ve el socio. Si él está en la lista de espera de esa clase y ya podría entrar, la ve
+// completa: un hueco libre mientras espera solo puede ser un momento de paso (o que el centro le tenga en pausa).
+function clientFreeSpots(s) {
+  const u = !isAdmin() && me(), b = u && userBookingIn(u.id, s.id);
+  return b?.status === 'waitlist' && canUseFor(u, s).ok ? 0 : freeSpots(s);
+}
 // Lo único que ve el cliente: plazas libres (nunca nombres de otros clientes)
 function spotsInfo(s) {
-  const f = freeSpots(s);
+  const f = clientFreeSpots(s);
   if (f <= 0) return '<div class="spots full">Completa</div>';
   return `<div class="spots ${f <= 2 ? 'few' : ''}"><b class="spots-n">${f}</b> ${f === 1 ? 'plaza libre' : 'plazas libres'}</div>`;
 }
 // Barrita de lo llena que está la clase (app del socio), con el color de la clase; roja si está completa
 function fillBar(s) {
-  const pct = s.capacity ? Math.min(100, Math.round((s.capacity - Math.max(0, freeSpots(s))) / s.capacity * 100)) : 0;
+  const pct = s.capacity ? Math.min(100, Math.round((s.capacity - Math.max(0, clientFreeSpots(s))) / s.capacity * 100)) : 0;
   return `<div class="fill-bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div>`;
 }
 // Etiqueta de clases disponibles (semana del día seleccionado para tarifas semanales)
@@ -731,12 +739,14 @@ function openSession(id) {
       <div>
         <div class="section-h">Apuntados (${n})${past ? ' · <span style="text-transform:none;letter-spacing:0">si no marcas nada, cuenta como que asistió</span>' : ''}</div>
         <div class="card list sx-list">${n ? bk.map(memberRow).join('') : '<div class="empty">Nadie apuntado todavía.</div>'}</div>
-        ${wl.length ? `<div class="section-h">Lista de espera (${wl.length}) · por orden de llegada</div><div class="card list sx-list">${wl.map((b, i) => {
-          const u = getUser(b.userId), can = canUseFor(u, s).ok;
-          return `<div class="sx-member"><div class="avatar wl">${i + 1}</div><div class="grow"><div class="sx-name">${esc(u.name)}</div>
-            <div class="sx-meta"><span class="muted small">${can ? 'Entrará en cuanto haya plaza' : 'Espera a quitarse de otra clase'} · desde ${fmtAgo(b.createdAt)}</span></div></div>
-            <button class="btn sm quitar" data-a="admin-unbook" data-id="${b.id}">${icon('x', 'width="15" height="15"')} Quitar</button></div>`;
-        }).join('')}</div>` : ''}
+        ${wl.length ? `<div class="section-h">Lista de espera (${wl.length}) · por orden de llegada</div><div class="card list sx-list">${wl.map(b => {
+          const u = getUser(b.userId), can = canUseFor(u, s).ok, fz = isFrozen(b);
+          const st = fz ? `<b class="frozen-tag">❄ Congelada</b> · no sube aunque haya plaza (en su app ve «nº ${waitlistPosition(b)}»)` : can ? 'Entrará en cuanto haya plaza' : 'Espera a quitarse de otra clase';
+          return `<div class="sx-member${fz ? ' is-frozen' : ''}"><div class="avatar wl">${fz ? '❄' : waitlistPosition(b)}</div><div class="grow"><div class="sx-name">${esc(u.name)}</div>
+            <div class="sx-meta"><span class="muted small">${st} · desde ${fmtAgo(b.createdAt)}</span></div></div>
+            <div class="wl-acts">${canFreeze() && !past ? `<button class="btn sm freeze-btn" data-a="wl-freeze" data-id="${b.id}" data-on="${fz ? '' : '1'}" title="${fz ? 'Vuelve a su sitio en la lista' : 'Sigue en la lista sin enterarse, pero no entra sola'}">${fz ? 'Descongelar' : '❄ Congelar'}</button>` : ''}
+            <button class="btn sm quitar" data-a="admin-unbook" data-id="${b.id}">${icon('x', 'width="15" height="15"')} Quitar</button></div></div>`;
+        }).join('')}</div>${wl.some(isFrozen) ? '<p class="muted small" style="margin:6px 2px 0">❄ Congelada: sigue viendo su número y no recibe ningún aviso, pero cuando se libera plaza entra el siguiente. No ocupa sitio en el máximo de la lista.</p>' : ''}` : ''}
         <div class="section-h">📋 Entrenamiento de la clase</div>
         <div class="card">
           <textarea id="sess-workout" class="workout-edit" maxlength="4000" placeholder="Escribe aquí el entrenamiento (ejercicios, rondas, tiempos…). Lo verán en su app ${isPrivate(s) ? 'solo los socios de este grupo' : 'los socios que vean esta clase'}.">${esc(s.workout || '')}</textarea>
@@ -1759,6 +1769,13 @@ const actions = {
   'session-hide': d => { toggleSessionHidden(d.id); toast(getSession(d.id).hidden ? 'Clase oculta a los clientes' : 'Clase visible para los clientes'); openSession(d.id); render(); },
   attend: d => { const b = getBooking(d.id); setAttendance(d.id, d.s); openSession(b.sessionId); render(); },
   'admin-unbook': d => openRemoveConfirm(d.id),
+  'wl-freeze': d => {
+    const b = getBooking(d.id); if (!b) return;
+    setFrozen(d.id, !!d.on);
+    const nb = getBooking(d.id);
+    toast(d.on ? 'Congelada: no entrará sola y no se le avisa' : nb.status === 'booked' ? 'Descongelada: había plaza y ha entrado' : 'Descongelada: vuelve a su sitio en la lista', 'ok');
+    openSession(b.sessionId); render();
+  },
   'admin-unbook-ok': d => {
     const b = getBooking(d.id);
     adminRemoveBooking(d.id, readNotify());

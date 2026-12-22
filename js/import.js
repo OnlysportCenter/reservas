@@ -391,6 +391,7 @@ function purgeClients(ids) {
     if ((t.members || []).some(id => set.has(id))) t.members = t.members.filter(id => !set.has(id));
     if ((t.allowed || []).some(id => set.has(id))) t.allowed = t.allowed.filter(id => !set.has(id));
   });
+  if (db.waitlistFreezes) { const gone = new Set(db.bookings.filter(b => set.has(b.userId)).map(b => b.id)); db.waitlistFreezes = db.waitlistFreezes.filter(f => !gone.has(f.id)); }
   db.bookings = db.bookings.filter(b => !set.has(b.userId));
   db.notifications = db.notifications.filter(n => !set.has(n.userId));
   db.emails = db.emails.filter(e => !set.has(e.userId));

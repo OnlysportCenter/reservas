@@ -139,6 +139,16 @@
     ]);
     return { classCancellations: cc, waMessages: wm };
   }
+  // «Congelar» en la lista de espera (12-congelar-lista-espera.sql). Igual que WhatsApp: solo si la tabla
+  // existe en el servidor; si no, el botón no sale y todo sigue igual.
+  window.FREEZE_DB = false;
+  function enableFreezeTable() {
+    if (window.FREEZE_DB) return;
+    TABLES.waitlistFreezes = { db: 'waitlist_freezes', cols: { id: null, created_at: NOW } };
+    ORDER.push('waitlistFreezes');
+    TS.add('waitlist_freezes.created_at');
+    window.FREEZE_DB = true;
+  }
   const toCamel = s => s === 'to_email' ? 'to' : s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
   const toJS = (t, row) => {
     const o = {};
@@ -188,6 +198,7 @@
     // existen en el servidor, su error se guarda y no para la carga.
     const soft = pr => pr.then(v => v, e => ({ error: e }));
     const waP = soft(loadWaRows()), pushP = soft(fetchPushSubs());
+    const frzP = soft(sb.from('waitlist_freezes').select('*').order('id').then(r => { if (r.error) throw r.error; return r.data; }));
     const [settings, plans, cts, sched, members, sessions, bookings, anns, notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs] = await Promise.all([
       loadSettings(),
       fetchAll(() => sb.from('plans').select('*').order('id')),
@@ -210,10 +221,11 @@
     ]);
     bookings.forEach(b => delete b.sessions);
     const raw = { plans, classTypes: cts, schedule: sched, users: members, sessions, bookings, announcements: anns, notifications: notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs };
-    const [wa, push] = await Promise.all([waP, pushP]);
-    return { settings, raw, wa, push };
+    const [wa, push, frz] = await Promise.all([waP, pushP, frzP]);
+    return { settings, raw, wa, push, frz };
   }
-  function applyAdmin({ settings, raw, wa, push }) {
+  function applyAdmin({ settings, raw, wa, push, frz }) {
+    if (Array.isArray(frz)) { enableFreezeTable(); raw.waitlistFreezes = frz; }
     // ¿Está aplicada la actualización de WhatsApp? (columnas en members y las dos tablas nuevas)
     if (raw.users.some(m => 'whatsapp_optin' in m)) {
       if (wa && !wa.error) { Object.assign(raw, wa); enableWaTables(); }
