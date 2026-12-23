@@ -80,6 +80,15 @@
     ['members.whatsapp_optin_at', 'members.whatsapp_optout_at', 'class_cancellations.at', 'whatsapp_messages.created_at', 'whatsapp_messages.sent_at'].forEach(k => TS.add(k));
     window.WA_DB = true;
   }
+  // «Cuota + menú» (13-cuota-menu.sql): columna «menu» en members y payments. Igual que WhatsApp: solo si
+  // la base de datos ya la tiene; sin el SQL, la app funciona como antes y la casilla no aparece.
+  window.MENU_DB = false;
+  function enableMenuCols() {
+    if (window.MENU_DB) return;
+    TABLES.users.cols.menu = false;
+    TABLES.payments.cols.menu = false;
+    window.MENU_DB = true;
+  }
   // Notificaciones push (7-notificaciones-push.sql). Igual que WhatsApp: solo si la base de datos ya las tiene.
   window.PUSH_DB = false;
   async function detectPush() {
@@ -226,6 +235,7 @@
   }
   function applyAdmin({ settings, raw, wa, push, frz }) {
     if (Array.isArray(frz)) { enableFreezeTable(); raw.waitlistFreezes = frz; }
+    if (raw.users.some(m => 'menu' in m)) enableMenuCols();
     // ¿Está aplicada la actualización de WhatsApp? (columnas en members y las dos tablas nuevas)
     if (raw.users.some(m => 'whatsapp_optin' in m)) {
       if (wa && !wa.error) { Object.assign(raw, wa); enableWaTables(); }

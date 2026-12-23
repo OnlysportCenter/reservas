@@ -937,25 +937,32 @@ const PAY_METHODS = ['Efectivo', 'Bizum', 'Tarjeta', 'Transferencia'];
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const IVA_RATE = 0.21;
 const withIva = (base, iva) => round2(iva ? base * (1 + IVA_RATE) : base);
-// Cuota habitual del socio: la suya propia o, si no tiene, el precio de su tarifa
+// «Cuota + menú»: los socios con la app de menús pagan esto de más cada mes (Ajustes › menuPrice, 3 € por defecto)
+const menuPrice = () => { const v = Number(db.settings?.menuPrice); return v > 0 ? v : 3; };
+// Cuota habitual del socio: la suya propia o, si no tiene, el precio de su tarifa (+ el menú si lo tiene)
 function feeOf(u) {
-  if (u.fee != null && u.fee !== '') return { base: Number(u.fee), iva: !!u.feeIva };
-  return { base: Number(getPlan(u.planId)?.price) || 0, iva: !!u.feeIva };
+  const own = u.fee != null && u.fee !== '' ? Number(u.fee) : Number(getPlan(u.planId)?.price) || 0;
+  const menu = !!u.menu;
+  return { base: round2(own + (menu ? menuPrice() : 0)), iva: !!u.feeIva, menu };
 }
 const paymentOf = (userId, month) => db.payments.find(p => p.userId === userId && p.month === month);
 const paymentsIn = month => db.payments.filter(p => p.month === month);
 // Registra (o corrige) el pago de un mes. Si es el mes en curso o uno futuro, le quita el aviso de cuota pendiente.
-function recordPayment(userId, month, { paidAt, method, base, iva, note, status = 'paid', saveFee = false, noSave = false } = {}) {
+function recordPayment(userId, month, { paidAt, method, base, iva, note, menu, status = 'paid', saveFee = false, noSave = false } = {}) {
   const u = getUser(userId), def = feeOf(u);
   const b = base == null || base === '' ? def.base : round2(base);
   const i = iva == null ? def.iva : !!iva;
+  const m = menu == null ? def.menu : !!menu;   // ¿esta cuota incluye la app de menús?
   let p = paymentOf(userId, month);
   if (!p) { p = { id: uid(), userId, month, createdAt: new Date().toISOString() }; db.payments.push(p); }
   p.payerName = u.name;   // se guarda el nombre: el cobro se conserva aunque luego se borre al socio
   Object.assign(p, status === 'absent'
-    ? { status: 'absent', paidAt: null, method: '', base: 0, iva: false, total: 0, note: note || '' }
-    : { status: 'paid', paidAt: paidAt || dateKey(new Date()), method: method || p.method || 'Efectivo', base: b, iva: i, total: withIva(b, i), note: note ?? p.note ?? '' });
-  if (saveFee && status !== 'absent') { u.fee = b; u.feeIva = i; }
+    ? { status: 'absent', paidAt: null, method: '', base: 0, iva: false, total: 0, note: note || '', menu: false }
+    : { status: 'paid', paidAt: paidAt || dateKey(new Date()), method: method || p.method || 'Efectivo', base: b, iva: i, total: withIva(b, i), note: note ?? p.note ?? '', menu: m });
+  // la cuota habitual se guarda sin el menú (el menú va aparte, en u.menu)
+  if (saveFee && status !== 'absent') { u.fee = round2(b - (m ? menuPrice() : 0)); u.feeIva = i; }
+  // lo que se marque al cobrar se queda para los meses siguientes (el «Cobrar» ya saldrá con o sin menú)
+  if (menu != null && status !== 'absent') u.menu = m;
   if (month >= monthKey()) {
     if (u.paymentDue && (u.paymentMonth || monthKey()) <= month) {
       const wasLocked = !!payLockMsg(u);

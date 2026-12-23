@@ -78,12 +78,12 @@ function viewPayQuotas() {
       ? `<button class="btn sm primary" data-a="pay-open" data-id="${c.id}" data-m="${mk}">💶 Cobrar ${euro(withIva(f.base, f.iva))}</button>`
       : p.status === 'absent'
         ? `<button class="pay-pill absent" data-a="pay-open" data-id="${c.id}" data-m="${mk}">🏖 No viene este mes</button>`
-        : `<button class="pay-pill paid" data-a="pay-open" data-id="${c.id}" data-m="${mk}"><b>${euro(p.total)}</b> · ${esc(p.method)} · ${fmtPayDate(p.paidAt)}</button>`;
+        : `<button class="pay-pill paid" data-a="pay-open" data-id="${c.id}" data-m="${mk}"><b>${euro(p.total)}</b>${p.menu ? ' · 🍽' : ''} · ${esc(p.method)} · ${fmtPayDate(p.paidAt)}</button>`;
     const ans = !p && c.paymentDue ? (c.paymentAnswer === 'stay' ? '<span class="pill ok">Dice que sigue</span>' : c.paymentAnswer === 'leave' ? '<span class="pill danger">Se da de baja</span>' : '') : '';
     return `<div class="list-item pay-row">
       <div class="avatar">${initials(c.name)}</div>
       <div class="grow clickable" data-a="client-open" data-id="${c.id}"><div class="ellipsis" style="font-weight:600">${esc(c.name)} ${!c.active ? '<span class="pill">Inactivo</span>' : ''}${ans}</div>
-        <div class="muted small ellipsis">${esc(getPlan(c.planId)?.name || 'Sin tarifa')} · cuota ${euro(withIva(f.base, f.iva))}${f.iva ? ' (IVA incl.)' : ''}</div></div>
+        <div class="muted small ellipsis">${esc(getPlan(c.planId)?.name || 'Sin tarifa')} · cuota ${euro(withIva(f.base, f.iva))}${f.iva ? ' (IVA incl.)' : ''}${f.menu ? ' · 🍽 con menú' : ''}</div></div>
       ${right}</div>`;
   };
   return `
@@ -119,11 +119,13 @@ function viewPayQuotas() {
       <span class="yc-v">${t ? Math.round(t) + '€' : ''}</span><span class="yc-bar"><i style="height:${Math.round(t / maxT * 100)}%"></i></span><span class="yc-m">${MONTHS[Number(m.slice(5)) - 1]}</span></button>`).join('')}</div>`;
 }
 
+// ¿Se puede marcar «cuota + menú»? (en modo prueba siempre; con servidor, cuando está el 13-cuota-menu.sql)
+const menuReady = () => !window.SERVER || window.MENU_DB === true;
 // Ventana para registrar / corregir el pago de un socio en un mes
 function openPaymentModal(userId, month) {
   const u = getUser(userId), p = paymentOf(userId, month), f = feeOf(u);
   const paid = p?.status === 'paid';
-  const base = paid ? p.base : f.base, iva = paid ? p.iva : f.iva;
+  const base = paid ? p.base : f.base, iva = paid ? p.iva : f.iva, menu = paid ? !!p.menu : f.menu;
   openModal(`${modalHead(`💶 Pago de ${monthLabel(month)}`)}
     <p style="margin-top:-8px"><b>${esc(u.name)}</b> <span class="muted small">· ${esc(getPlan(u.planId)?.name || 'sin tarifa')}</span></p>
     ${p?.status === 'absent' ? '<div class="card small" style="background:var(--surface-2);border-color:transparent;margin-bottom:12px">🏖 Marcado como que <b>no viene este mes</b>. Si al final paga, registra el pago aquí.</div>' : ''}
@@ -134,9 +136,10 @@ function openPaymentModal(userId, month) {
         <div class="field"><label>Importe (€)</label><input type="number" step="0.01" min="0" name="base" value="${base}" data-pay-preview required></div>
         <div class="field"><label>&nbsp;</label><label class="check" style="margin:10px 0 0"><input type="checkbox" name="iva" ${iva ? 'checked' : ''} data-pay-preview> Sumar IVA (21%)</label></div>
       </div>
+      ${menuReady() ? `<label class="check" style="margin:0 0 2px"><input type="checkbox" name="menu" ${menu ? 'checked' : ''} data-pay-menu> 🍽 Cuota + menú (+${euro(menuPrice())})</label><p class="muted small" style="margin:0 0 10px">Le da la app de menús hasta fin de mes.</p>` : ''}
       <div class="pay-total"><span>Total cobrado</span><b id="pay-total">${euro(withIva(base, iva))}</b></div>
       <div class="field"><label>Nota (opcional)</label><input name="note" value="${esc(p?.note || '')}" placeholder="p. ej. pagó la mitad, incluye matrícula…"></div>
-      <label class="check small"><input type="checkbox" name="saveFee" ${u.fee == null ? 'checked' : ''}> Guardar este importe como su cuota habitual</label>
+      <label class="check small"><input type="checkbox" name="saveFee" ${u.fee == null ? 'checked' : ''}> Guardar este importe como su cuota habitual${menuReady() ? ' (sin el menú)' : ''}</label>
       ${month >= monthKey() ? '<p class="muted small" style="margin:0 0 8px">Al guardar se le quita el aviso de «cuota pendiente» en su app.</p>' : ''}
       <div class="modal-actions" style="flex-wrap:wrap">
         ${p ? `<button type="button" class="btn danger" data-a="pay-undo" data-id="${p.id}">${paid ? 'Deshacer pago' : 'Quitar «no viene»'}</button>` : ''}
@@ -152,6 +155,12 @@ document.addEventListener('input', e => {
   if (form && t) t.textContent = euro(withIva(Number(form.base.value) || 0, form.iva.checked));
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset?.payMenu !== undefined) {
+    const form = e.target.closest('form'), t = $('#pay-total');
+    form.base.value = round2(Math.max(0, (Number(form.base.value) || 0) + (e.target.checked ? 1 : -1) * menuPrice()));
+    if (t) t.textContent = euro(withIva(Number(form.base.value) || 0, form.iva.checked));
+    return;
+  }
   if (e.target.dataset?.payPreview === undefined) return;
   const form = e.target.closest('form'), t = $('#pay-total');
   if (form && t) t.textContent = euro(withIva(Number(form.base.value) || 0, form.iva.checked));
@@ -467,7 +476,7 @@ function exportCashMonth(mk) {
   const num = n => String(round2(n)).replace('.', ',');
   const rows = [['Fecha', 'Tipo', 'Concepto', 'Forma de pago', 'Importe', 'IVA', 'Total']];
   const items = [
-    ...db.payments.filter(p => p.status === 'paid' && String(p.paidAt || '').startsWith(mk)).map(p => [String(p.paidAt).slice(0, 10), 'Cuota', `${getUser(p.userId)?.name || p.payerName || '?'} · cuota ${monthName(p.month)}`, p.method, p.base, round2(p.total - p.base), p.total]),
+    ...db.payments.filter(p => p.status === 'paid' && String(p.paidAt || '').startsWith(mk)).map(p => [String(p.paidAt).slice(0, 10), 'Cuota', `${getUser(p.userId)?.name || p.payerName || '?'} · cuota ${monthName(p.month)}${p.menu ? ' + menú' : ''}`, p.method, p.base, round2(p.total - p.base), p.total]),
     ...db.cashMoves.filter(m => String(m.date).startsWith(mk)).map(m => [String(m.date).slice(0, 10), m.amount < 0 ? 'Gasto' : 'Ingreso', m.concept, m.method, m.base, round2(m.amount - m.base), m.amount]),
   ].sort((a, b) => a[0].localeCompare(b[0]));
   items.forEach(r => rows.push([r[0], r[1], r[2], r[3], num(r[4]), num(r[5]), num(r[6])]));
@@ -527,7 +536,7 @@ Object.assign(actions, {
 Object.assign(forms, {
   payment: (f, form) => {
     const id = form.dataset.id, month = form.dataset.m;
-    recordPayment(id, month, { paidAt: f.get('paidAt'), method: f.get('method'), base: Number(f.get('base')) || 0, iva: f.get('iva') === 'on', note: f.get('note').trim(), saveFee: f.get('saveFee') === 'on' });
+    recordPayment(id, month, { paidAt: f.get('paidAt'), method: f.get('method'), base: Number(f.get('base')) || 0, iva: f.get('iva') === 'on', note: f.get('note').trim(), saveFee: f.get('saveFee') === 'on', menu: menuReady() ? f.get('menu') === 'on' : undefined });
     toast(`✅ Pago de ${monthLabel(month)} registrado`, 'ok');
     closeModal(); render();
   },
