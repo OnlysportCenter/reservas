@@ -13,6 +13,7 @@ const lastPayNotice = uid_ => notificationsFor(uid_).find(n => (n.text || '').st
 
 function payPopupDue(u) {
   if (!u || u.role !== 'client' || !u.paymentDue || u.paymentAnswer === 'leave') return false;
+  if (payWallOn(u)) return false;   // ya ve el aviso fijo encima de la app borrosa
   if (db.settings.quietMode) return false;
   const seen = payPopRead()[u.id];
   if (!seen || seen.day !== dateKey(new Date())) return true;
@@ -117,6 +118,35 @@ Object.assign(actions, {
 });
 
 // ---------- Bloqueo de reservas con cuota pendiente ----------
+// App borrosa: con el mismo interruptor y el mismo día que el bloqueo de reservas (payLockMsg), el socio
+// ve la app desenfocada y sin poder tocarla, con un aviso fijo encima. Solo cambia lo que ve: sus clases
+// fijas, sus reservas y la lista de espera (también los «congelados») siguen igual en el servidor.
+// La campana, «Actualizar» y «Salir» de arriba siguen funcionando.
+const payWallOn = u => !!u && u.role === 'client' && !!payLockMsg(u);
+function payWallHtml(u, inner) {
+  const m = monthName(u.paymentMonth || monthKey());
+  const first = esc((u.name || '').trim().split(/\s+/)[0]);
+  const ans = u.paymentAnswer;
+  return `<div class="paywall-blur" aria-hidden="true" inert>${inner}</div>
+    <div class="paywall-card card" role="dialog" aria-labelledby="paywall-h">
+      <div class="pay-pop">
+        <div class="pay-pop-ic">💶</div>
+        <h2 id="paywall-h">Tienes la cuota de ${m} pendiente</h2>
+        <p>Hola${first ? ` ${first}` : ''}, hasta que nos conste el pago no puedes ver tus clases ni reservar.</p>
+        <p class="small"><b>Cómo pagar:</b> en el centro, antes o después de tu clase, o habla con Rafa. En cuanto lo apuntemos, la app se desbloquea sola.</p>
+        <p class="muted small">Tus clases fijas siguen guardadas: no pierdes tu sitio.</p>
+        ${ans === 'stay' ? '<p style="margin-top:10px">Nos dijiste que <b>sigues</b> con nosotros 💪</p>'
+          : ans === 'leave' ? '<p style="margin-top:10px">Nos dijiste que <b>te das de baja</b>. ¡Gracias por entrenar con nosotros!</p>'
+          : `<p style="font-weight:600;margin-top:14px">¿Sigues con nosotros?</p>
+             <div class="pay-pop-actions">
+               <button class="btn primary block" data-a="pay-pop-answer" data-v="stay">Sí, sigo</button>
+               <button class="btn block" data-a="pay-pop-answer" data-v="leave">Me doy de baja</button></div>`}
+        <div class="pay-pop-actions">
+          ${ans === 'leave' ? '<button class="btn block" data-a="pay-pop-answer" data-v="stay">Al final sigo</button>' : ''}
+          <button class="btn ghost block" data-a="refresh-data">Ya la he pagado: actualizar</button></div>
+      </div>
+    </div>`;
+}
 // Aviso al socio cuando intenta reservar o cambiarse de clase sin tener la cuota al día (payLockMsg en store.js)
 function openPayLock(msg) {
   const u = me();

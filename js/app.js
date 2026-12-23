@@ -143,7 +143,7 @@ function render() {
     'a-board': viewBoard, 'a-settings': viewAdminSettings, 'a-pay': () => viewAdminPayments(), 'a-turns': () => viewAdminTurns(), 'a-wk': () => viewAdminWorkouts(), 'a-pt': () => viewAdminPersonal(),
   };
   $('#app').innerHTML = `
-    <div class="shell ${u.role} ${u.role === 'client' && pauseMsg(u) ? 'paused' : ''}">
+    <div class="shell ${u.role} ${u.role === 'client' && pauseMsg(u) ? 'paused' : ''} ${payWallOn(u) ? 'paywall' : ''}">
       <header class="topbar">
         <div class="brand">${brandMark(34)}${brandName()} ${u.role === 'admin' ? '<span class="role-tag">ADMIN</span>' : ''}</div>
         ${u.role === 'client' ? `<button class="icon-btn refresh-btn" data-a="refresh-data" aria-label="Actualizar" title="Actualizar">${icon('refresh')}</button>` : ''}
@@ -151,8 +151,9 @@ function render() {
         ${u.role === 'admin' ? `<button class="icon-btn" data-a="admin-theme" aria-label="Cambiar a modo ${document.documentElement.dataset.theme === 'dark' ? 'claro' : 'oscuro'}" title="Modo ${document.documentElement.dataset.theme === 'dark' ? 'claro' : 'oscuro'} (solo en este ordenador)">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>` : ''}
         <button class="icon-btn" data-a="logout" aria-label="Salir" title="Cerrar sesión">${icon('out')}</button>
       </header>
-      <main class="content">${u.role === 'admin' ? quietBar() + pauseBar() : ''}${(views[state.view] || views[nav[0][0]])()}</main>
-      <nav class="bottomnav">${nav.map(([v, ic, l]) => `<button class="${state.view === v ? 'active' : ''} ${u.role === 'admin' && !ADMIN_MAIN.includes(v) ? 'nav-extra' : ''}" data-a="nav" data-v="${v}">${icon(ic)}<span>${l}</span></button>`).join('')}
+      <main class="content">${(() => { const inner = (u.role === 'admin' ? quietBar() + pauseBar() : '') + (views[state.view] || views[nav[0][0]])();
+        return payWallOn(u) ? payWallHtml(u, inner) : inner; })()}</main>
+      <nav class="bottomnav" ${payWallOn(u) ? 'inert aria-hidden="true"' : ''}>${nav.map(([v, ic, l]) => `<button class="${state.view === v ? 'active' : ''} ${u.role === 'admin' && !ADMIN_MAIN.includes(v) ? 'nav-extra' : ''}" data-a="nav" data-v="${v}">${icon(ic)}<span>${l}</span></button>`).join('')}
         ${u.role === 'admin' ? (() => { const cur = nav.find(([v]) => v === state.view && !ADMIN_MAIN.includes(v));
           return `<button class="nav-more ${cur ? 'active' : ''}" data-a="nav-more" aria-label="Más secciones">${icon(cur ? cur[1] : 'menu')}<span>${cur ? cur[2] : 'Más'}</span></button>`; })() : ''}</nav>
     </div>`;
