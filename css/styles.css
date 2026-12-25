@@ -1058,3 +1058,55 @@ html.stale .refresh-btn svg { animation: spin .8s linear infinite; }
 .btn.freeze-btn { color: #2F6FB0; border-color: color-mix(in srgb, #2F6FB0 30%, var(--border)); background: transparent; }
 .btn.freeze-btn:hover { background: #DCEBFA; }
 .wl-acts { display: flex; gap: 6px; margin-left: auto; }
+
+/* ===== Pulido de diseño (dic-2026): criterios tipo Apple (áreas táctiles de 44 px, contraste, jerarquía) =====
+   Solo aspecto: no cambia ningún botón de sitio en el código ni ninguna acción. */
+
+/* 1. Ventana de una clase / grupo fijo (panel) en el móvil: el título ya no se monta encima de «Actualizar».
+      Fila de arriba: hora + botones; el título va debajo, al lado de la hora. */
+@media (max-width: 560px) {
+  .sx-head { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; row-gap: 8px; align-items: start; }
+  .sx-head > .sx-time { grid-column: 1; grid-row: 1 / span 2; }
+  .sx-head > .refresh-btn { grid-column: 2; grid-row: 1; justify-self: end; }
+  .sx-head > [data-a="close"] { grid-column: 3; grid-row: 1; }
+  .sx-head > .grow { grid-column: 2 / span 2; grid-row: 2; min-width: 0; }
+  .sx-head h2 { font-size: 20px; overflow-wrap: anywhere; }
+}
+.sx-head > [data-a="close"] { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+
+/* 2. Lista de espera: el blanco sobre naranja no se leía bien (contraste 2,6:1). Texto en negro tinta (7,4:1),
+      mismo naranja. El borde de «Salir de la lista» y su texto, algo más oscuros en claro. */
+.btn-wait, .btn-wait:hover { color: #0E0E0D; font-weight: 700; }
+.btn-wait-out { color: #8F5200; }
+
+/* 3. Clase reservada: «Reservada» a la izquierda y «Cancelar» a la derecha, más contenido (sigue con 44 px de alto).
+      Cancelar es la acción que se deshace: no debe ser lo que más llama la atención de la tarjeta. */
+.client-session.is-booked .act { justify-content: space-between; }
+.client-session.is-booked .act .btn-big.danger { flex: 0 0 auto; min-width: 128px; max-width: none; }
+
+/* 4. Pestañas en píldora (Próximas / Historial, pestañas del panel): 44 px de alto para el dedo */
+.tabs button { min-height: 44px; padding-left: 16px; padding-right: 16px; font-size: 13.5px; }
+
+/* 5. Tiras que se desplazan de lado (días, botones de Agenda): el borde se difumina para que se note
+      que hay más. Los 16 px del margen ya existen, así que el primer elemento se ve entero. */
+.daystrip {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+}
+@media (max-width: 640px) {
+  .shell.admin .page-title > .row.wrap, .shell.admin .turn-chips {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+  }
+}
+
+/* 6. Enlaces pequeños (privacidad, «Más información»): misma letra, pero 44 px de zona para pulsar */
+.legal-link { position: relative; }
+.legal-link::after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+p > .legal-link:only-child { display: inline-block; padding: 12px 10px; margin: -12px 0; font-size: 13px; }
+
+/* 7. Estados: pulsado visible también en las tarjetas que se tocan y desactivado sin parecer roto */
+.session.clickable:active, .list-item.clickable:active { transform: scale(.985); }
+.session.clickable, .list-item.clickable { transition-property: transform, box-shadow, border-color, background-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+.btn:disabled { opacity: .45; filter: saturate(.3); }
+@media (prefers-reduced-motion: reduce) { .session.clickable:active, .list-item.clickable:active { transform: none; } }
