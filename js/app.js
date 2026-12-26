@@ -20,6 +20,8 @@ const me = () => getUser(state.userId);
 const isAdmin = () => me()?.role === 'admin';
 // «Congelar» en la lista de espera: en el modo prueba siempre; con servidor, solo si ya se pegó el SQL 12
 const canFreeze = () => !window.SERVER || !!window.FREEZE_DB;
+// Clases extra (js/extras.js): con servidor, solo si ya se pegó el SQL 14
+const xOn = () => typeof extrasOn === 'function' && extrasOn();
 
 const ICONS = {
   cal: '<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
@@ -267,7 +269,8 @@ function weekInfo(u) {
   const d = parseKey(state.date);
   if (isWeekly(u)) {
     const left = weekLeft(u, d), thisWeek = weekKeyOf(d) === weekKeyOf(new Date());
-    return `<span class="pill ${left ? 'ok' : ''}">${weekCount(u.id, d)} de ${weekAllowance(u, d)} clases ${thisWeek ? 'esta semana' : 'esa semana'}</span>`;
+    const xu = xOn() ? extraUsedInWeek(u.id, d) : 0;   // las reservadas con clase extra van aparte
+    return `<span class="pill ${left ? 'ok' : ''}">${weekCount(u.id, d) - xu} de ${weekAllowance(u, d)} clases ${thisWeek ? 'esta semana' : 'esa semana'}</span>${xu ? extraWeekPill(u, d) : ''}`;
   }
   const lim = weeklyLimitFor(u);
   const used = weekCount(u.id, d);
@@ -326,6 +329,7 @@ function viewClientBook() {
       <div class="row">${weekInfo(u)}</div></div>
     ${pauseBanner(u)}
     ${paymentBanner(u)}
+    ${xOn() ? extraBanner(u) : ''}
     ${window.pushAskCard?.(u) || window.installCard?.(u) || ''}
     ${!ps.ok ? `<div class="card" style="background:${ps.blocked ? 'var(--danger-bg)' : 'var(--warn-bg)'};border-color:transparent;margin-bottom:12px">${ps.blocked ? '🔒 ' : ''}${esc(ps.msg)}</div>` : ''}
     ${(() => { const w = db.bookings.filter(b => b.userId === u.id && b.status === 'waitlist' && sessionStart(getSession(b.sessionId)) > now).length;
@@ -340,9 +344,9 @@ function viewClientBook() {
         const b = userBookingIn(u.id, s.id);
         const started = sessionStart(s) <= now;
         const full = freeSpots(s) <= 0;
-        let act, extra = '';
+        let act, extra = '', xa = null;
         if (s.cancelled) act = '<span class="pill danger">Cancelada</span>';
-        else if (b?.status === 'booked') act = `<span class="pill ok booked-pill">✓ Reservada</span>${!started ? `<button class="btn btn-big danger" data-a="cancel-booking" data-id="${b.id}">Cancelar</button>` : ''}`;
+        else if (b?.status === 'booked') act = `${xOn() ? extraPill(b) : ''}<span class="pill ok booked-pill">✓ Reservada</span>${!started ? `<button class="btn btn-big danger" data-a="cancel-booking" data-id="${b.id}">Cancelar</button>` : ''}`;
         else if (b?.status === 'waitlist') {
           act = `<button class="btn btn-big btn-wait-out" data-a="cancel-booking" data-id="${b.id}">Salir de la lista</button>`;
           extra = `<div class="wl-pos">En lista de espera · vas el <b>nº ${waitlistPosition(b)}</b></div>`;
@@ -352,6 +356,7 @@ function viewClientBook() {
         else if (ps.blocked) act = '<span class="pill">Bloqueado</span>';
         else if (!isOwnTurnSession(u.id, s) && penaltyFor(u, parseKey(s.date))) act = '<span class="pill warn">⛔ Penalizado</span>';
         else if (full) act = db.settings.waitlistEnabled ? `<button class="btn btn-big btn-wait" data-a="book" data-id="${s.id}">Lista de espera</button>` : '';
+        else if (ps.ok && xOn() && (xa = extraSessionAct(u, s))) { act = xa.act; extra = xa.extra; }   // semana completa pero con clase extra
         else if (ps.ok && !canUseFor(u, s).ok) {
           // ya tiene sus clases (semana completa u otra clase ese día): puede esperar aquí sin gastar clase
           act = db.settings.waitlistEnabled ? `<button class="btn btn-big btn-wait" data-a="book" data-id="${s.id}">Apuntarme en espera</button>` : '';
@@ -391,7 +396,7 @@ function viewClientMine() {
           <div class="info"><div class="name">${esc(ct.name)} ${pvtTag(s)}</div><div class="meta">${s.duration} min</div>
             ${canCancel && b.status === 'booked' && isLateCancel(s) ? `<div class="small" style="color:var(--warn);margin-top:4px">Fuera de plazo de cancelación gratuita</div>` : ''}</div>
           ${state.mineTab === 'next' ? workoutBlock(s) : ''}
-          <div class="act">${statusPill(b)}${canCancel ? `<button class="btn btn-big ${b.status === 'booked' ? 'danger' : ''}" data-a="cancel-booking" data-id="${b.id}">${b.status === 'booked' ? 'Cancelar' : 'Salir'}</button>` : ''}</div></div>`;
+          <div class="act">${xOn() ? extraPill(b) : ''}${statusPill(b)}${canCancel ? `<button class="btn btn-big ${b.status === 'booked' ? 'danger' : ''}" data-a="cancel-booking" data-id="${b.id}">${b.status === 'booked' ? 'Cancelar' : 'Salir'}</button>` : ''}</div></div>`;
       }).join('') : `<div class="empty">${icon('check')}<div>${state.mineTab === 'next' ? 'No tienes clases reservadas.' : 'Aún no hay historial.'}</div>
         ${state.mineTab === 'next' ? '<button class="btn primary" style="margin-top:12px" data-a="nav" data-v="c-book">Reservar ahora</button>' : ''}</div>`}
     </div>`;
@@ -432,6 +437,7 @@ function viewProfile() {
         <div style="text-align:right"><div class="muted small">Cuota de ${monthName()}</div><div style="font-weight:700">${u.paymentDue ? 'Pendiente' : 'Al día'}</div></div>
       </div>
       ${isWeekly(u) ? (() => { const nx = addDays(weekStart(new Date()), 7); return `<div class="small" style="margin-top:12px;opacity:.9">Semana que viene: ${weekLeft(u, nx)} de ${weekAllowance(u, nx)} disponibles${weekExtra(u, nx) > 0 ? ` (incluye ${weekExtra(u, nx)} extra)` : ''}.<br>Las clases que no uses no pasan a la semana siguiente.</div>`; })() : ''}
+      ${xOn() ? extraProfileLine(u) : ''}
       ${!ps.ok ? `<div style="margin-top:12px;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:10px" class="small">${esc(ps.msg)}</div>` : ''}
     </div>
     ${groupsOf(u.id).length ? `<div class="section-h">Mis grupos fijos</div>
@@ -707,7 +713,7 @@ function openSession(id) {
       <div class="grow"><div class="sx-name">${esc(u.name)}</div><div class="sx-meta"><span class="mtag ph">Plaza del centro</span></div></div>
       ${past ? '' : `<button class="btn sm quitar" data-a="admin-unbook" data-id="${b.id}" title="Liberar la plaza">${icon('x', 'width="15" height="15"')} Liberar</button>`}
     </div>`;
-    const tags = [b.source === 'group' ? '<span class="mtag group">Grupo fijo</span>' : '<span class="mtag">Extra</span>',
+    const tags = [b.source === 'group' ? '<span class="mtag group">Grupo fijo</span>' : xOn() && extraOfBooking(b) ? '<span class="mtag xtra">🎁 Con clase extra</span>' : '<span class="mtag">Extra</span>',
       u.paymentDue ? '<span class="mtag warn">💶 Cuota</span>' : '', u.blocked ? '<span class="mtag danger">🔒 Bloqueado</span>' : ''].join('');
     return `<div class="sx-member ${st === 'noshow' ? 'noshow' : ''}">
       <div class="avatar">${initials(u.name)}</div>
@@ -778,6 +784,7 @@ function openSession(id) {
           <div class="row" style="margin-top:10px"><label class="muted small grow">Aforo</label><input type="number" min="1" class="search" style="margin:0;width:90px" value="${s.capacity}" data-change="capacity" data-id="${s.id}"></div>
           <div class="stack" style="gap:8px;margin-top:10px">
             <button class="btn block" data-a="session-hide" data-id="${s.id}">${s.hidden ? '👁 Mostrar a los socios' : '🙈 Ocultar a los socios'}</button>
+            ${!s.cancelled && !past && xOn() ? `<button class="btn block btn-noclass" data-a="session-noclass" data-id="${s.id}">🎁 No puedo darla: anular y dar clase extra</button>` : ''}
             ${s.cancelled ? `<button class="btn block" data-a="session-restore" data-id="${s.id}">Reactivar clase</button>` : !past ? `<button class="btn danger block" data-a="session-cancel" data-id="${s.id}">Cancelar clase</button>` : ''}
           </div>
         </div>
@@ -1272,6 +1279,7 @@ function openClient(id) {
       </div>
       <p class="muted small ${isWeekly(c) ? 'hidden' : ''}" style="margin:4px 0 0">Déjalo vacío para usar el límite general (Ajustes). 0 = sin límite.</p>
     </div>
+    ${xOn() ? extraClientCard(c) : ''}
     <div class="section-h row between"><span>Últimos pagos</span><button class="btn sm ghost" data-a="pay-open" data-id="${c.id}" data-m="${monthKey()}">💶 Cobrar ${monthName()}</button></div>
     <div class="card list">${pays.length ? pays.map(x => `<div class="list-item"><div class="grow"><b>${capFirst(monthName(x.month))} ${x.month.slice(0, 4)}</b><div class="muted small">${x.status === 'absent' ? 'No vino ese mes' : `${esc(x.method || '')} · ${fmtPayDate(x.paidAt)}`}</div></div>
       ${x.status === 'absent' ? '<span class="pill">🏖</span>' : `<b>${euro(x.total)}</b>`}</div>`).join('') : '<div class="empty">Sin pagos apuntados.</div>'}</div>
@@ -1739,12 +1747,18 @@ const actions = {
     const b = db.bookings.find(x => x.id === d.id), s = getSession(b.sessionId);
     const ct = getClassType(s.classTypeId).name;
     if (b.status === 'waitlist') { const r = await cancelBooking(d.id); toast(r.msg); return render(); }
-    const late = isLateCancel(s);
+    const late = isLateCancel(s), xb = xOn() && extraOfBooking(b);
     confirmModal('¿Cancelar reserva?', `${esc(ct)} · ${fmtDateShort(s.date)} a las ${s.time}.<br><br>${late
-      ? `<b style="color:var(--danger)">Estás fuera de plazo</b> (menos de ${db.settings.cancelHours} h): la clase <b>contará como gastada</b>.`
+      ? `<b style="color:var(--danger)">Estás fuera de plazo</b> (menos de ${db.settings.cancelHours} h): la clase <b>contará como gastada</b>${xb ? ' (y tu clase extra también)' : ''}.`
+      : xb ? '🎁 Era con tu clase extra: <b>la recuperarás</b> para usarla otro día.'
       : (isWeekly(me()) ? 'Recuperarás la clase para usarla otro día de esa semana.' : 'La clase se devolverá a tu bono.')}`, `data-a="cancel-booking-ok" data-id="${d.id}"`, 'Sí, cancelar');
   },
-  'cancel-booking-ok': async (d, el) => { el.disabled = true; const r = await cancelBooking(d.id); closeModal(); toast(r.msg, r.ok ? 'ok' : 'err'); render(); },
+  'cancel-booking-ok': async (d, el) => {
+    el.disabled = true;
+    const b0 = db.bookings.find(x => x.id === d.id), xb = xOn() && extraOfBooking(b0), late = b0 && isLateCancel(getSession(b0.sessionId));
+    const r = await cancelBooking(d.id); closeModal();
+    toast(r.ok && xb && !late ? 'Reserva cancelada. Recuperas tu clase extra.' : r.msg, r.ok ? 'ok' : 'err'); render();
+  },
 
   // Admin: sesiones
   'session-open': d => openSession(d.id),

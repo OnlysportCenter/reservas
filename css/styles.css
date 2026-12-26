@@ -1110,3 +1110,26 @@ p > .legal-link:only-child { display: inline-block; padding: 12px 10px; margin: 
 .session.clickable, .list-item.clickable { transition-property: transform, box-shadow, border-color, background-color; transition-duration: 150ms; transition-timing-function: ease-out; }
 .btn:disabled { opacity: .45; filter: saturate(.3); }
 @media (prefers-reduced-motion: reduce) { .session.clickable:active, .list-item.clickable:active { transform: none; } }
+
+/* ---------- Clases extra (js/extras.js) ---------- */
+:root { --xtra: #17806F; --xtra-bg: color-mix(in srgb, #17806F 12%, var(--surface)); }
+:root[data-theme="dark"] { --xtra: #4FC7B2; }
+.extra-banner { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border-radius: var(--radius-card, 18px);
+  background: linear-gradient(135deg, color-mix(in srgb, #17806F 15%, var(--surface)), color-mix(in srgb, #17806F 5%, var(--surface)));
+  border: 1px solid color-mix(in srgb, #17806F 32%, transparent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; text-wrap: pretty; }
+.extra-banner b { font-family: var(--f-display); font-size: 15.5px; }
+.extra-banner .extra-until { font-weight: 700; color: var(--xtra); white-space: nowrap; }
+.extra-banner .small { margin-top: 3px; }
+.extra-ic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: color-mix(in srgb, #17806F 18%, var(--surface)); }
+.btn-extra { background: var(--xtra); border-color: var(--xtra); color: #fff; }
+.btn-extra:hover { filter: brightness(.94); }
+:root[data-theme="dark"] .btn-extra { color: #0E0E0D; }
+.pill.extra-pill { background: var(--xtra-bg); color: var(--xtra); }
+.session.is-booked .pill.extra-pill { background: var(--surface); color: var(--xtra); }
+.mtag.xtra { background: var(--xtra-bg); color: var(--xtra); }
+.extra-line { margin-top: 10px; background: rgba(0,0,0,.18); padding: 8px 10px; border-radius: 10px; }
+.extra-give { margin: 12px 0; border-color: color-mix(in srgb, #17806F 35%, transparent); background: color-mix(in srgb, #17806F 6%, var(--surface)); }
+.extra-give .check { align-items: flex-start; }
+.xg-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.xg-name { background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; font-weight: 600; }
+.btn-noclass { border-color: color-mix(in srgb, #17806F 45%, transparent); color: var(--xtra); font-weight: 700; }

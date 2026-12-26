@@ -324,6 +324,7 @@ function cancelPreviewHTML() {
       <div class="muted small">${r.sessions.map(s => s.time).join(', ')}${r.channel === 'whatsapp' ? ' · ' + esc(fmtPhone(r.u.phone)) : r.channel === 'email' ? ' · ' + esc(r.u.email) : ''}</div></div>
       ${quiet ? '' : `<div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="pill ${CH_LABEL[r.channel][1]}">${CH_LABEL[r.channel][0]}</span>${pushFor(r.u) ? '<span class="pill ok" title="Le llega también a la pantalla del móvil">📲 Push</span>' : ''}</div>`}</div>`).join('') || '<div class="empty">No hay nadie apuntado.</div>'}</div>
     <p class="muted small">Se les devuelve la clase. Si te equivocas, abre cada clase en la Agenda y pulsa «Reactivar clase».</p>
+    ${typeof extraGiveBlock === 'function' ? extraGiveBlock(ids) : ''}
     <div class="modal-actions"><button class="btn" data-a="close">Volver</button>
       <button class="btn danger" data-a="cc-ok">Anular ${ids.length} ${ids.length === 1 ? 'clase' : 'clases'}${!quiet && rec.length ? ' y avisar' : ''}</button></div>`;
 }
@@ -332,7 +333,8 @@ function refreshCancelPreview() {
 }
 
 // Anula las clases y avisa a cada socio una sola vez, por el canal que le toca
-function cancelSessionsAndNotify(ids, message) {
+// extra (opcional): { ids: Set de socios a los que se da 1 clase extra, note: frase para su correo }
+function cancelSessionsAndNotify(ids, message, extra = null) {
   waLists();
   const msg = waParam(message).replace(/[.\s]+$/, '');   // sin punto final: la plantilla y el aviso ya ponen el suyo
   const rec = cancelRecipients(ids);
@@ -345,7 +347,7 @@ function cancelSessionsAndNotify(ids, message) {
     rec.forEach(r => {
       const first = String(r.u.name || '').split(' ')[0];
       const when = whenText(r.sessions);
-      const body = `Se anula tu clase del ${when}.${msg ? `\nMotivo: ${msg}.` : ''}\n\nTe hemos devuelto la clase en la app.`;
+      const body = `Se anula tu clase del ${when}.${msg ? `\nMotivo: ${msg}.` : ''}\n\nTe hemos devuelto la clase en la app.${extra && extra.ids.has(r.u.id) ? '\n\n' + extra.note : ''}`;
       if (r.channel === 'whatsapp') {
         db.waMessages.push({ id: uid(), cancellationId: cc.id, userId: r.u.id, toPhone: normPhone(r.u.phone), template: db.settings.whatsappTemplate || WA_TEMPLATE_DEFAULT,
           params: [waParam(first), waParam(when), msg || 'imprevisto del centro'], body: `Hola ${first},\n\n${body}\n\n${center}`, test: false, status: 'queued', createdAt: new Date().toISOString() });
@@ -404,17 +406,25 @@ async function openWaLog() {
 // ---------- Acciones ----------
 Object.assign(actions, {
   'phones-open': () => openPhones(),
-  'cancel-classes': d => { cancelState.msg = ''; openCancelClasses(d.d || state.date); },
+  'cancel-classes': d => { cancelState.msg = ''; if (typeof extraGiveReset === 'function') extraGiveReset(); openCancelClasses(d.d || state.date); },
   'cc-ok': (d, el) => {
     const ids = [...cancelState.ids];
     if (!ids.length) return toast('Marca al menos una clase', 'err');
     el.disabled = true;
     const msg = $('#cc-msg')?.value.trim() || '';
-    const cc = cancelSessionsAndNotify(ids, msg);
+    // Clases extra (js/extras.js): se mira a quién antes de anular (después ya no están apuntados)
+    const xg = typeof readExtraGive === 'function' && $('#xg-on') ? readExtraGive() : { on: false };
+    const day = getSession(ids[0])?.date;
+    if (xg.on && (!xg.expires || xg.expires < day)) { el.disabled = false; return toast('La fecha de caducidad tiene que ser después de la clase.', 'err'); }
+    const xRec = xg.on ? extraRecipients(ids) : [];
+    const xNote = xRec.length ? `🎁 Además te damos 1 clase extra para recuperarla: úsala cuando quieras hasta el ${fmtExpiry(xg.expires)}, aparte de las de tu semana.` : '';
+    const cc = cancelSessionsAndNotify(ids, msg, xRec.length ? { ids: new Set(xRec.map(r => r.u.id)), note: xNote } : null);
+    const nx = xRec.length ? grantExtras(xRec.map(r => r.u.id), { expires: xg.expires, reason: extraReasonFor(ids.map(getSession).filter(Boolean)), fromSession: ids[0], app: true, email: false }) : 0;
     cancelState.ids = new Set(); cancelState.msg = '';
     closeModal(); render();
     const k = cc.counts;
-    toast(quietMode() ? `${ids.length} clase(s) anulada(s) sin avisar a nadie` : `${ids.length} clase(s) anulada(s). Avisados: ${k.total}${k.whatsapp ? ` (${k.whatsapp} por WhatsApp)` : ''}`, 'ok');
+    toast((quietMode() ? `${ids.length} clase(s) anulada(s) sin avisar a nadie` : `${ids.length} clase(s) anulada(s). Avisados: ${k.total}${k.whatsapp ? ` (${k.whatsapp} por WhatsApp)` : ''}`)
+      + (nx ? ` · 🎁 ${nx} ${nx === 1 ? 'clase extra' : 'clases extra'}` : ''), 'ok');
   },
   'phone-save': d => {
     const r = setMemberPhone(d.id, $('#ph-' + d.id)?.value || '');

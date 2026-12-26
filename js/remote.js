@@ -149,6 +149,18 @@
     TS.add('waitlist_freezes.created_at');
     window.FREEZE_DB = true;
   }
+  // Clases extra (14-clases-extra.sql). Igual que «Congelar»: solo si la tabla existe en el servidor;
+  // si no, no aparece nada y todo sigue igual. Las clases extra que se gastan o vuelven las cambia el
+  // servidor (book_session_extra y su disparador); el panel solo las da (alta) o quita (baja) sin usar.
+  window.EXTRA_DB = false;
+  function enableExtraTable() {
+    if (window.EXTRA_DB) return;
+    TABLES.extraClasses = { db: 'extra_classes', cols: { id: null, member_id: null, expires: null, reason: '', from_session: null, booking_id: null, used_at: null, created_at: NOW } };
+    ORDER.push('extraClasses');
+    TS.add('extra_classes.used_at'); TS.add('extra_classes.created_at');
+    window.EXTRA_DB = true;
+  }
+  const fetchExtras = () => sb.from('extra_classes').select('*').order('id').then(r => { if (r.error) throw r.error; return r.data; });
   const toCamel = s => s === 'to_email' ? 'to' : s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
   const toJS = (t, row) => {
     const o = {};
@@ -199,6 +211,7 @@
     const soft = pr => pr.then(v => v, e => ({ error: e }));
     const waP = soft(loadWaRows()), pushP = soft(fetchPushSubs());
     const frzP = soft(sb.from('waitlist_freezes').select('*').order('id').then(r => { if (r.error) throw r.error; return r.data; }));
+    const xtrP = soft(fetchExtras());
     const [settings, plans, cts, sched, members, sessions, bookings, anns, notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs] = await Promise.all([
       loadSettings(),
       fetchAll(() => sb.from('plans').select('*').order('id')),
@@ -221,11 +234,12 @@
     ]);
     bookings.forEach(b => delete b.sessions);
     const raw = { plans, classTypes: cts, schedule: sched, users: members, sessions, bookings, announcements: anns, notifications: notifs, emails, prospects, payments, cashMoves, workouts, exercises, ptClients, ptSessions, importLogs };
-    const [wa, push, frz] = await Promise.all([waP, pushP, frzP]);
-    return { settings, raw, wa, push, frz };
+    const [wa, push, frz, xtr] = await Promise.all([waP, pushP, frzP, xtrP]);
+    return { settings, raw, wa, push, frz, xtr };
   }
-  function applyAdmin({ settings, raw, wa, push, frz }) {
+  function applyAdmin({ settings, raw, wa, push, frz, xtr }) {
     if (Array.isArray(frz)) { enableFreezeTable(); raw.waitlistFreezes = frz; }
+    if (Array.isArray(xtr)) { enableExtraTable(); raw.extraClasses = xtr; }
     // ¿Está aplicada la actualización de WhatsApp? (columnas en members y las dos tablas nuevas)
     if (raw.users.some(m => 'whatsapp_optin' in m)) {
       if (wa && !wa.error) { Object.assign(raw, wa); enableWaTables(); }
@@ -243,6 +257,7 @@
   }
   async function fetchClient() {
     const histFrom = dateKey(addDays(new Date(), -35));
+    const xtrP = fetchExtras().then(v => v, () => null);   // sin el SQL 14 no existe: no pasa nada
     const [settings, plans, cts, sched, me, mine, anns, notifs] = await Promise.all([
       loadSettings(),
       fetchAll(() => sb.from('plans').select('*')),
@@ -277,9 +292,13 @@
     const sesIds = new Set(sessions.map(s => s.id));
     const bookings = mine.filter(b => sesIds.has(b.session_id)).map(b => ({ ...b, wait_position: b.wait_position }));
     const st = Object.fromEntries(stats.map(x => [x.session_id, { booked: x.booked, waitlist: x.waitlist }]));
-    return { settings, raw: { plans, classTypes: cts, schedule: sched, users: me, sessions, bookings, announcements: anns, notifications: notifs }, st };
+    const raw = { plans, classTypes: cts, schedule: sched, users: me, sessions, bookings, announcements: anns, notifications: notifs };
+    const xtr = await xtrP;
+    if (Array.isArray(xtr)) raw.extraClasses = xtr;
+    return { settings, raw, st };
   }
   function applyClient(d) {
+    if (Array.isArray(d.raw.extraClasses)) enableExtraTable();
     applyLoaded(d.settings, d.raw);
     db.sessions.forEach(s => s.stats = d.st[s.id] || { booked: 0, waitlist: 0 });
   }
@@ -385,6 +404,13 @@
   // Acciones de los clientes: las hace el servidor
   window.book = async function (userId, sessionId) {
     const { data, error } = await sb.rpc('book_session', { sid: sessionId });
+    if (!error) kickPush();
+    await reload();
+    return error ? { ok: false, msg: error.message } : data;
+  };
+  // Reservar gastando una clase extra (si no hace falta o no se puede, el servidor hace una reserva normal)
+  window.bookExtra = async function (userId, sessionId) {
+    const { data, error } = await sb.rpc('book_session_extra', { sid: sessionId });
     if (!error) kickPush();
     await reload();
     return error ? { ok: false, msg: error.message } : data;
