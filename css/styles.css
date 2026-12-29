@@ -1133,3 +1133,105 @@ p > .legal-link:only-child { display: inline-block; padding: 12px 10px; margin: 
 .xg-names { display: flex; flex-wrap: wrap; gap: 6px; }
 .xg-name { background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; font-weight: 600; }
 .btn-noclass { border-color: color-mix(in srgb, #17806F 45%, transparent); color: var(--xtra); font-weight: 700; }
+
+/* ===== Revisión de diseño (29-dic-2026, auditoría con «impeccable») =====
+   Solo aspecto. Mismos colores, letras y botones; se corrigen cortes, huecos y textos que no se leían bien. */
+
+/* 1. Contraste: el ocre sobre amarillo («Sin responder», «Sin publicar», avisos de cuota) no llegaba al mínimo
+      (4,0:1). Ahora 5,4:1. El modo oscuro no cambia. */
+:root { --warn: #835809; }
+
+/* 2. Letra pequeña: nada importante por debajo de 12 px */
+.dchip .dw, .calstrip-legend, .mtag, .sx-tag, .slot-members, .topbar .role-tag { font-size: 12px; }
+.dchip .dw { letter-spacing: .03em; }
+.dmonth { font-size: 11.5px; letter-spacing: .08em; }
+
+/* 3. Calendario de días: el día elegido salía cortado por la izquierda y con la sombra recortada */
+.daystrip { scroll-padding-inline: 14px; }
+.calstrip .daystrip { padding-left: 14px; }
+.calstrip .daystrip { gap: 4px; }
+.dchip { width: 52px; }
+.dchip.active { transform: none; box-shadow: none; }
+.dchip.past { opacity: .86; }
+
+/* 4. Socio · Reservar: el saludo ya no repite «Reserva tu próxima clase» justo encima de «Reservar clase»,
+      y la explicación de cada clase usa todo el ancho en vez de una columna estrecha */
+.shell.client .hello:has(+ .page-title) small { display: none; }
+.shell.client .hello { margin-bottom: 14px; }
+.client-session .session-extra { padding-left: 0; margin-top: 0; }
+.client-session .session-extra .muted { margin-top: 0 !important; }
+
+/* 5. Socio · Mis clases: fichas compactas. El día, que es lo que se busca, se lee bien; estado y botón
+      van en la misma línea, al lado de la hora. Caben unas 4 clases en pantalla en vez de 2 y media. */
+.shell.client .tabs ~ .stack > .client-session { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: center; padding-top: 12px; padding-bottom: 12px; }
+.shell.client .tabs ~ .stack > .client-session > .time { grid-column: 1; grid-row: 1 / span 2; align-self: stretch; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.shell.client .tabs ~ .stack > .client-session > .time .t { font-size: 21px; line-height: 1.15; }
+.shell.client .tabs ~ .stack > .client-session > .time .d { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.shell.client .tabs ~ .stack > .client-session > .info { grid-column: 2; grid-row: 1; min-width: 0; }
+.shell.client .tabs ~ .stack > .client-session > .act { grid-column: 2; grid-row: 2; padding-top: 0; border-top: 0; justify-content: space-between; gap: 8px; }
+.shell.client .tabs ~ .stack > .client-session > .act .btn-big { flex: 0 0 auto; min-width: 104px; min-height: 44px; padding: 8px 14px; margin-left: auto; }
+.shell.client .tabs ~ .stack > .client-session > .session-workout { grid-column: 1 / -1; margin-top: 4px; }
+
+/* 6. Panel · cuadros de cifras en el móvil: icono y número en la misma línea y el rótulo entero debajo
+      (antes se partía en dos y los cuadros quedaban de distinta altura). Fuera la raya de color de abajo:
+      el icono ya lleva ese color. */
+.kpi::after { display: none; }
+@media (max-width: 640px) {
+  .shell.admin .kpi, .shell.admin .kpi.money { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 8px 12px; padding: 14px; }
+  .shell.admin .kpi > div:last-child { display: contents; }
+  .shell.admin .kpi .kpi-ic { grid-row: 1; width: 36px; height: 36px; border-radius: 10px; }
+  .shell.admin .kpi .kpi-ic svg { width: 20px; height: 20px; }
+  .shell.admin .kpi .v { grid-row: 1; min-width: 0; }
+  .shell.admin .kpi .l { grid-column: 1 / -1; margin-top: 0; font-size: 13px; line-height: 1.3; }
+}
+
+/* 7. Panel · tarjeta de clase: «Completa» va a la altura del monitor, sin abrir una fila vacía debajo */
+.shell.admin .session.clickable { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; row-gap: 0; }
+.shell.admin .session.clickable > .time { grid-column: 1; grid-row: 1 / span 3; }
+.shell.admin .session.clickable > .info { display: contents; }
+.shell.admin .session.clickable .name { grid-column: 2 / -1; grid-row: 1; }
+.shell.admin .session.clickable .meta { grid-column: 2; grid-row: 2; }
+.shell.admin .session.clickable > .act { grid-column: 3; grid-row: 2; margin: 5px 0 0; }
+.shell.admin .session.clickable .cap { grid-column: 2 / -1; grid-row: 3; }
+
+/* 8. Panel · ventana de clase o turno: las cuatro cifras en una sola fila (antes la cuarta quedaba suelta) */
+@media (max-width: 560px) {
+  .sx-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 14px 0 10px; border-radius: 14px; overflow: hidden; background: var(--border); }
+  .sx-stats:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sx-stats > div { border-radius: 0; padding: 10px 4px; text-align: center; }
+  .sx-stats span { display: block; margin-top: 2px; line-height: 1.25; }
+  .sx-member { gap: 10px; padding: 10px 12px; }
+  .sx-member .btn.quitar { padding-left: 10px; padding-right: 12px; }
+}
+
+/* 9. Panel · Clientes: si el nombre lleva etiqueta («Pendiente», «Bloqueado»), baja a otra línea en vez de
+      esconderse detrás de unos puntos suspensivos */
+@media (max-width: 640px) { .shell.admin .list-item > .grow > .ellipsis:first-child:has(.pill) { white-space: normal; } }
+
+/* 10. Panel · filas de pestañas y botones en el móvil: llegan al borde y se difuminan, como las demás tiras */
+@media (max-width: 640px) {
+  .shell.admin .content > .tabs { margin-left: -16px; margin-right: -16px; padding: 0 16px; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%); }
+  .shell.admin .content > .tabs::-webkit-scrollbar { display: none; }
+  .shell.admin .content > .row.between:has(+ .week-grid) > .row.wrap { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 28px), transparent 100%); }
+  .shell.admin .content > .row.between:has(+ .week-grid) > .row.wrap > .btn { flex: none; }
+  .shell.admin .content > .row.between:has(+ .week-grid) > .row.wrap > .btn.primary { order: -1; }
+}
+
+/* 11. Panel · cuadro del entrenamiento: en modo oscuro salía en blanco, con el borde del navegador */
+.workout-edit { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
+
+/* 12. Panel · botones pequeños del móvil («Cobrar», «Avisar», «Ver lista») y la × de cada horario, más fáciles de acertar */
+@media (max-width: 640px) {
+  .shell.admin .btn.sm, .shell.admin .turn-chips button { min-height: 42px; }
+  .slot .x { position: relative; }
+  .slot .x::after { content: ""; position: absolute; inset: -12px -6px -12px -10px; }
+}
+
+@media (max-width: 360px) { .topbar .role-tag { font-size: 10px; padding: 3px 6px; } }
+
+/* 13. iPhone: tocar dos veces seguidas no amplía la pantalla */
+html { touch-action: manipulation; }

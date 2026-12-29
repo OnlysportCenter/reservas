@@ -115,7 +115,7 @@ function liveRender() {
   const strip = document.querySelector('.daystrip')?.scrollLeft;
   render();
   setScrollY(y);
-  const ns = document.querySelector('.daystrip'); if (ns && strip) ns.scrollLeft = strip;
+  const ns = document.querySelector('.daystrip'); if (ns && strip != null) ns.scrollLeft = strip;
 }
 
 function login(userId) {
@@ -159,6 +159,9 @@ function render() {
           return `<button class="nav-more ${cur ? 'active' : ''}" data-a="nav-more" aria-label="Más secciones">${icon(cur ? cur[1] : 'menu')}<span>${cur ? cur[2] : 'Más'}</span></button>`; })() : ''}</nav>
     </div>`;
   ADMIN_NAV = nav;
+  // Calendario de días: se abre con el día elegido a la vista (en la Agenda empezaba una semana atrás y «Hoy» quedaba fuera)
+  const strip = $('.daystrip'), sel = strip?.querySelector('.dchip.active');
+  if (sel && sel.offsetLeft - strip.offsetLeft + sel.offsetWidth > strip.clientWidth) strip.scrollLeft = sel.offsetLeft - strip.offsetLeft - 14;
   window.pushAfterRender?.(u);   // notificaciones push (js/push.js)
   window.payPopupAfterRender?.(u);   // ventana de cuota pendiente (js/impago.js)
 }
@@ -1693,7 +1696,7 @@ const actions = {
   'reload-page': () => location.reload(),
   'nav-go': d => actions.nav(d),
   // Al elegir un día, la tira de días se queda donde estaba (no vuelve al principio)
-  day: d => { const sl = document.querySelector('.daystrip')?.scrollLeft; state.date = d.k; render(); const ns = document.querySelector('.daystrip'); if (ns && sl) ns.scrollLeft = sl; },
+  day: d => { const sl = document.querySelector('.daystrip')?.scrollLeft; state.date = d.k; render(); const ns = document.querySelector('.daystrip'); if (ns && sl != null) ns.scrollLeft = sl; },
   close: () => closeModal(),
   bg: (d, el, e) => { if (e.target === el) closeModal(); },
   notifs: () => { document.querySelector('.notif-banner')?.remove(); openNotifications(); render(); },
