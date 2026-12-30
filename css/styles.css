@@ -942,6 +942,8 @@ p, .small, .muted, .meta, .set-txt small, .set-note, .notif, .toast, .empty div 
 .empty svg { width: 26px; height: 26px; opacity: 1; margin: 0 0 6px; padding: 14px; box-sizing: content-box; border-radius: 50%;
   background: var(--surface-2); color: var(--muted); }
 .empty > div { font-weight: 600; color: var(--text); opacity: .7; }
+.closed-day > div { font-size: 1.05rem; opacity: 1; }
+.closed-day > p { margin: 0; }
 .loading-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 20px; color: var(--muted); font-weight: 600; }
 .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--surface-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
