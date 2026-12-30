@@ -83,6 +83,7 @@ function splitHour(h) {
 
 function viewAdminTurns() {
   if (state.turnOpen) { const v = viewTurnDetail(); if (v) return v; }
+  if (state.turnsTab === 'holes') return viewTurnHoles();
   const hours = buildHours();
   const q = norm2(state.search);
   const withPeople = hours.filter(h => h.members.length);
@@ -136,6 +137,7 @@ function viewAdminTurns() {
     <div class="page-title"><h1>Turnos</h1><div class="row wrap">
       <label class="check" style="margin:0"><input type="checkbox" data-a="turns-empty" ${state.turnsShowEmpty ? 'checked' : ''}> Ver también horarios sin socios</label>
       <button class="btn" data-a="turns-print">🖨️ Imprimir</button></div></div>
+    ${turnsTabs()}
     <div class="grid-stats">
       <div class="card kpi money" style="--k:#2F5D8A"><div class="kpi-ic">🕘</div><div><div class="v">${withPeople.length}</div><div class="l">Turnos con socios</div></div></div>
       <div class="card kpi money" style="--k:#1F7A45"><div class="kpi-ic">👥</div><div><div class="v">${totalMembers}</div><div class="l">Socios en turnos</div></div></div>
@@ -146,6 +148,91 @@ function viewAdminTurns() {
     <input class="search" placeholder="Buscar un socio en los turnos…" value="${esc(state.search)}" data-input="search">
     ${shown.length ? `<div class="turn-grid">${shown.map(card).join('')}</div>`
       : `<div class="card empty">${q ? 'Ningún turno tiene a ese socio.' : 'Todavía no hay turnos con socios. Mete a los socios en sus grupos desde Clientes (☑️ Seleccionar → 👥 Meter en grupo) o desde Clases.'}</div>`}`;
+}
+
+// ---------- Huecos ----------
+const turnsTabs = () => `<div class="tabs">${[['turns', 'Turnos'], ['holes', 'Huecos']].map(([k, l]) => `<button class="${(state.turnsTab || 'turns') === k ? 'active' : ''}" data-a="turns-tab" data-t="${k}">${l}</button>`).join('')}</div>`;
+
+// Por qué un horario no suma en el total de huecos (null = suma)
+function holeApart(t) {
+  const today = dateKey(new Date());
+  if (t.endDate && t.endDate < today) return 'Temporada terminada';
+  if (t.startDate && t.startDate > today) return `Empieza el ${fmtDateShort(t.startDate)}`;
+  if (t.private) return 'Turno privado';
+  if (getClassType(t.classTypeId).hidden) return 'Oculto a los socios';
+  return null;
+}
+
+// Huecos de plaza FIJA, siempre calculados al momento con el horario y los grupos (no se guarda nada).
+// Hueco de un día = plazas del turno − socios de su grupo, la misma cuenta que la ventana del turno (openSlot).
+// Hueco de un turno = el día con menos huecos: los que caben viniendo TODOS sus días. Sumar los días contaría
+// tres veces a quien viene L-X-V. Los días con más socios que plazas valen 0: no restan a los demás.
+function buildHoles() {
+  const lanes = [];
+  db.schedule.forEach(t => {
+    if (!getClassType(t.classTypeId)) return;
+    const apart = holeApart(t);
+    // dos horarios el mismo día y a la misma hora van en turnos distintos: así no se pierde ninguno
+    const free = lanes.filter(l => l.time === t.time && l.apart === apart && !l.slots[t.weekday]);
+    let h = free.find(l => l.type === t.classTypeId) || free[0];
+    if (!h) lanes.push(h = { time: t.time, apart, type: t.classTypeId, slots: {}, people: new Map() });
+    h.slots[t.weekday] = t;
+    (t.members || []).filter(isClient).forEach(id => { if (!h.people.has(id)) h.people.set(id, new Set()); h.people.get(id).add(t.weekday); });
+  });
+  const turns = lanes.flatMap(h => splitHour(h).map(days => {
+    const perDay = days.map(w => {
+      const t = h.slots[w], ids = (t.members || []).filter(isClient), cap = slotCapacity(t);
+      return { w, t, ids, cap, used: ids.length, diff: cap - ids.length, free: Math.max(0, cap - ids.length) };
+    });
+    const ids = [...new Set(perDay.flatMap(d => d.ids))];
+    return { time: h.time, apart: h.apart, days: [...days], perDay, people: ids.length, color: slotColor(perDay[0].t),
+      names: [...new Set(perDay.map(d => getClassType(d.t.classTypeId).name))].join(' / '),
+      free: Math.min(...perDay.map(d => d.free)), loose: perDay.reduce((a, d) => a + d.free, 0),
+      over: perDay.filter(d => d.diff < 0), inactive: ids.map(getUser).filter(u => !u.active) };
+  })).sort((a, b) => a.time.localeCompare(b.time) || b.days.length - a.days.length || ORD(a.days[0]) - ORD(b.days[0]));
+  const main = turns.filter(h => !h.apart), sum = (l, k) => l.reduce((a, h) => a + h[k], 0), empty = main.filter(h => !h.people);
+  return { main, apart: turns.filter(h => h.apart), total: sum(main, 'free'), loose: sum(main, 'loose'), empty: empty.length, emptyFree: sum(empty, 'free') };
+}
+
+function viewTurnHoles() {
+  const H = buildHoles();
+  const manyTypes = new Set([...H.main, ...H.apart].map(h => h.names)).size > 1;
+  const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const dayList = ds => ds.map(d => DOW_LONG[d.w].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1');
+  const cls = n => n <= 0 ? 'danger' : n <= 2 ? 'warn' : 'ok';
+  const sub = h => [h.apart && `<b>${esc(h.apart)}</b>`, manyTypes && esc(h.names), !h.people && 'Sin socios todavía'].filter(Boolean).join(' · ');
+  const card = h => {
+    const full = h.perDay.filter(d => !d.free);
+    const status = h.free ? pl(h.free, 'hueco', 'huecos').replace(/^\d+ /, '') : h.loose ? 'solo días sueltos' : 'completo';
+    const notes = [
+      ...h.over.map(d => `⚠️ ${DOW_LONG[d.w]}: ${pl(-d.diff, 'socio', 'socios')} por encima de las ${d.cap} plazas.`),
+      !h.free && h.loose ? `Lleno el ${dayList(full)}: no cabe nadie que quiera venir todos los días del turno.` : '',
+      h.inactive.length ? `${pl(h.inactive.length, 'socio desactivado ocupa', 'socios desactivados ocupan')} plaza: ${h.inactive.map(u => esc(u.name)).join(', ')}.` : '',
+    ].filter(Boolean);
+    return `<div class="card hole-card" style="--c:${h.color}">
+      <div class="hole-head">
+        <div class="grow"><div class="hole-time">${hhmm(h.time)} <span>${h.days.map(w => DAY_LETTER[w]).join('-')}</span></div>
+          ${sub(h) ? `<div class="hole-sub">${sub(h)}</div>` : ''}</div>
+        <div class="hole-n ${cls(h.free)}"><b>${h.free}</b><span>${status}</span></div>
+      </div>
+      <div class="hole-days">${h.perDay.map(d => `<button class="${cls(d.diff)}" data-a="slot-open" data-id="${d.t.id}" aria-label="${DOW_LONG[d.w]} ${hhmm(h.time)}: ${pl(d.free, 'hueco', 'huecos')}, ${d.used} de ${d.cap} plazas ocupadas. Abrir el turno">
+        <span>${DAY_LETTER[d.w]}</span><b>${d.free}</b><small>${d.used}/${d.cap}</small></button>`).join('')}</div>
+      ${notes.map(n => `<p class="hole-note">${n}</p>`).join('')}
+    </div>`;
+  };
+  return `
+    <div class="page-title"><h1>Huecos</h1></div>
+    ${turnsTabs()}
+    <div class="card hole-total">
+      <b>${H.total}</b>
+      <div><div class="hole-total-t">${H.total === 1 ? 'hueco fijo libre' : 'huecos fijos libres'}</div>
+        <div>Personas nuevas que caben viniendo todos los días de su turno.</div>
+        ${H.empty ? `<div class="muted">${H.emptyFree} de ellos, en ${pl(H.empty, 'turno sin socios', 'turnos sin socios')}.</div>` : ''}
+        <div class="muted">Contando cada día por separado: ${pl(H.loose, 'plaza', 'plazas')} a la semana.</div></div>
+    </div>
+    <p class="muted hole-help">Plazas fijas, no las libres de una clase de esta semana. Pulsa un día para abrirlo.</p>
+    ${H.main.length ? `<div class="hole-grid">${H.main.map(card).join('')}</div>` : '<div class="card empty">No hay turnos en marcha en el horario semanal.</div>'}
+    ${H.apart.length ? `<div class="section-h">Aparte: no suman en el total</div><div class="hole-grid">${H.apart.map(card).join('')}</div>` : ''}`;
 }
 
 // ---------- Turno en grande ----------
@@ -280,6 +367,7 @@ function printTurns() {
 }
 
 Object.assign(actions, {
+  'turns-tab': d => { state.turnsTab = d.t; render(); setScrollY(0); },
   'turns-empty': () => { state.turnsShowEmpty = !state.turnsShowEmpty; render(); },
   'turns-print': () => printTurns(),
   'turn-open': d => { state.turnOpen = { time: d.t, days: d.d }; state.turnAddQ = ''; render(); setScrollY(0); },

@@ -181,3 +181,8 @@ sin rehacer las pantallas.
 - En el móvil con la app instalada (`html.standalone`, menos de 900 px) la página no se desplaza: cabecera arriba,
   barra abajo y solo se desplaza `.shell > .content`. Para desplazar desde JS usar `getScrollY()` / `setScrollY()`
   (app.js), nunca `window.scrollTo`: en la app instalada no mueven nada.
+
+## Turnos › Huecos (rama huecos-turnos)
+- Solo administrador. Huecos de plaza **fija** (plazas del turno − socios del grupo), calculados al momento; no guarda nada.
+- Hueco de un turno = el día con menos huecos (quien viene L-X-V ocupa los tres días). Por encima del aforo cuenta 0.
+- Privados, tipos ocultos y fuera de temporada salen aparte y no suman. Prueba: `_test/huecos.js`.

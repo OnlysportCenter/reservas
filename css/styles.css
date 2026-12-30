@@ -1235,3 +1235,30 @@ p > .legal-link:only-child { display: inline-block; padding: 12px 10px; margin: 
 
 /* 13. iPhone: tocar dos veces seguidas no amplía la pantalla */
 html { touch-action: manipulation; }
+
+/* ---------- Turnos › Huecos (js/turnos.js) ---------- */
+.hole-total { display: flex; align-items: center; gap: 18px; padding: 18px; font-size: 14px; line-height: 1.4; }
+.hole-total > b { font-family: var(--f-display); font-size: 48px; font-weight: 700; line-height: 1; flex: none; font-variant-numeric: tabular-nums; }
+.hole-total .muted { margin-top: 4px; }
+.hole-total-t { font-weight: 700; font-size: 16px; margin-bottom: 2px; }
+.hole-help { font-size: 13.5px; margin: 12px 2px 14px; max-width: 70ch; }
+.hole-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.hole-card { padding: 16px; }
+.hole-head { display: flex; align-items: flex-start; gap: 12px; }
+.hole-time { font-family: var(--f-display); font-size: 24px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.hole-time::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 99px; background: var(--c); vertical-align: 3px; }
+.hole-time span { font-family: var(--f-body); font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.hole-sub { font-size: 14px; color: var(--muted); margin-top: 3px; }
+.hole-n { display: flex; align-items: baseline; gap: 6px; flex: none; }
+.hole-n b { font-family: var(--f-display); font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+.hole-n span { font-size: 13px; font-weight: 600; }
+.hole-n.ok { color: var(--ok); } .hole-n.warn { color: var(--warn); } .hole-n.danger { color: var(--danger); }
+.hole-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; margin-top: 12px; }
+.hole-days button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; min-height: 64px; padding: 6px 2px; border: 1px solid transparent; border-radius: 12px; font-family: inherit; color: var(--text); background: var(--surface-2); }
+.hole-days button.ok { background: var(--ok-bg); } .hole-days button.warn { background: var(--warn-bg); } .hole-days button.danger { background: var(--danger-bg); }
+.hole-days button:hover, .hole-days button:focus-visible { border-color: currentColor; }
+.hole-days span { font-size: 13px; font-weight: 600; }
+.hole-days b { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hole-days .ok b { color: var(--ok); } .hole-days .warn b { color: var(--warn); } .hole-days .danger b { color: var(--danger); }
+.hole-days small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.hole-note { margin: 10px 0 0; font-size: 13.5px; line-height: 1.4; }
