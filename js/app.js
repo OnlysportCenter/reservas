@@ -318,6 +318,14 @@ function clientSeesCancelled(userId, s) {
   if (db.bookings.some(b => b.sessionId === s.id && b.userId === userId)) return true;
   return !!(s.templateId && db.schedule.some(t => t.id === s.templateId));
 }
+// Día entero cancelado: el socio ve un solo cartel en vez de la lista de canceladas.
+// «Centro cerrado» solo si no queda ninguna clase activa ese día (ni privada u oculta) y había más de una.
+function closedDayCard(key) {
+  const d = parseKey(key), all = sessionsOn(key);
+  const when = key === dateKey(new Date()) ? 'Hoy' : `El ${DOW_LONG[d.getDay()].toLowerCase()} ${d.getDate()} de ${MONTHS_FULL_UI[d.getMonth()].toLowerCase()}`;
+  const closed = all.length > 1 && all.every(s => s.cancelled);
+  return `<div class="card empty closed-day">${icon('cal')}<div>${when} no hay clases</div>${closed ? '<p class="muted small">El centro está cerrado.</p>' : ''}</div>`;
+}
 function viewClientBook() {
   const u = me();
   const ahead = clientDaysAhead();
@@ -342,7 +350,7 @@ function viewClientBook() {
     ${dayStrip(0, ahead)}
     ${dayTitle(state.date)}
     <div class="stack">
-      ${list.length ? list.map(s => {
+      ${list.length && list.every(s => s.cancelled) ? closedDayCard(state.date) : list.length ? list.map(s => {
         const ct = getClassType(s.classTypeId);
         const b = userBookingIn(u.id, s.id);
         const started = sessionStart(s) <= now;
