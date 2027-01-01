@@ -1322,6 +1322,10 @@ function viewAdminSchedule() {
   // La semana en curso, para situarse (el horario en sí es el mismo todas las semanas)
   const ws = weekStart(new Date()), today = dateKey(new Date());
   const dayOf = w => addDays(ws, (w + 6) % 7);
+  // ¿La clase de este turno está cancelada esta semana? (si se puso otra a la misma hora, no cuenta)
+  const offThisWeek = t => { const ss = sessionsOn(dateKey(dayOf(t.weekday)));
+    return ss.some(s => s.templateId === t.id && s.cancelled) && !ss.some(s => !s.cancelled && s.time === t.time); };
+  const dayClosed = w => { const l = db.schedule.filter(t => t.weekday === w); return l.length > 0 && l.every(offThisWeek); };
   return `
     <div class="page-title"><h1>Clases y horario</h1>${tab !== 'types' ? weekendToggle() : ''}</div>
     ${tab === 'week' && hideWeekend() && wkndSlots ? `<p class="small" style="color:var(--warn);margin:-6px 0 10px">⚠️ Hay ${wkndSlots} ${wkndSlots === 1 ? 'horario' : 'horarios'} en sábado o domingo que no se ven ahora.</p>` : ''}
@@ -1333,9 +1337,10 @@ function viewAdminSchedule() {
         <div class="row wrap"><button class="btn" data-a="auto-colors">🎨 Un color por turno</button>
         <button class="btn" data-a="season-all">📆 Temporada de todos los turnos</button>
         <button class="btn primary" data-a="slot-add">${icon('plus', 'width="18" height="18"')}Añadir horario</button></div></div>
-      <div class="week-grid" style="--cols:${order.length}">${order.map(w => `<div class="week-col ${dateKey(dayOf(w)) === today ? 'today' : ''}"><h4>${DOW_LONG[w]} <span class="week-date">${dayOf(w).getDate()} ${MONTHS[dayOf(w).getMonth()]}</span>${dateKey(dayOf(w)) === today ? ' <span class="week-now">Hoy</span>' : ''}</h4>
-        ${db.schedule.filter(t => t.weekday === w).sort((a, b) => a.time.localeCompare(b.time)).map(t => { const ct = getClassType(t.classTypeId); return ct ? `<div class="slot clickable ${ct.hidden ? 'is-hidden' : ''}" style="--c:${slotColor(t)}" data-a="slot-open" data-id="${t.id}" title="Ver grupo fijo"><div><b>${t.time}</b> ${esc(ct.name)}${t.private ? ' 🔒' : ''}${ct.hidden ? ' 🙈' : ''}
+      <div class="week-grid" style="--cols:${order.length}">${order.map(w => `<div class="week-col ${dateKey(dayOf(w)) === today ? 'today' : ''}"><h4>${DOW_LONG[w]} <span class="week-date">${dayOf(w).getDate()} ${MONTHS[dayOf(w).getMonth()]}</span>${dateKey(dayOf(w)) === today ? ' <span class="week-now">Hoy</span>' : ''}${dayClosed(w) ? ' <span class="week-off">Sin clases</span>' : ''}</h4>
+        ${db.schedule.filter(t => t.weekday === w).sort((a, b) => a.time.localeCompare(b.time)).map(t => { const ct = getClassType(t.classTypeId); return ct ? `<div class="slot clickable ${ct.hidden ? 'is-hidden' : ''} ${offThisWeek(t) ? 'off-week' : ''}" style="--c:${slotColor(t)}" data-a="slot-open" data-id="${t.id}" title="Ver grupo fijo"><div><b>${t.time}</b> ${esc(ct.name)}${t.private ? ' 🔒' : ''}${ct.hidden ? ' 🙈' : ''}
           <div class="slot-members ${(t.members || []).length > slotCapacity(t) ? 'over' : ''}">👥 ${(t.members || []).length}/${slotCapacity(t)}${t.capacity ? ' plazas' : ''}</div>
+          ${offThisWeek(t) ? '<div class="slot-members">❌ Cancelada esta semana</div>' : ''}
           ${t.startDate || t.endDate || (t.visibleDays != null && t.visibleDays !== '') ? `<div class="slot-members">📆 ${seasonText(t)}${t.visibleDays != null && t.visibleDays !== '' ? ` · 👁 ${t.visibleDays} d` : ''}</div>` : ''}</div><button class="x" data-a="slot-del" data-id="${t.id}" title="Quitar">×</button></div>` : ''; }).join('') || '<div class="muted small">—</div>'}
       </div>`).join('')}</div>` : `
       <div class="row between" style="margin-bottom:10px"><span></span><button class="btn primary" data-a="ct-edit">${icon('plus', 'width="18" height="18"')}Nuevo tipo de clase</button></div>
