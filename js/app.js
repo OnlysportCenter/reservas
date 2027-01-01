@@ -1319,6 +1319,9 @@ function viewAdminSchedule() {
   const tab = state.schedTab;
   const order = [1, 2, 3, 4, 5, 6, 0].filter(w => !hideWeekend() || (w !== 6 && w !== 0));
   const wkndSlots = db.schedule.filter(t => t.weekday === 6 || t.weekday === 0).length;
+  // La semana en curso, para situarse (el horario en sí es el mismo todas las semanas)
+  const ws = weekStart(new Date()), today = dateKey(new Date());
+  const dayOf = w => addDays(ws, (w + 6) % 7);
   return `
     <div class="page-title"><h1>Clases y horario</h1>${tab !== 'types' ? weekendToggle() : ''}</div>
     ${tab === 'week' && hideWeekend() && wkndSlots ? `<p class="small" style="color:var(--warn);margin:-6px 0 10px">⚠️ Hay ${wkndSlots} ${wkndSlots === 1 ? 'horario' : 'horarios'} en sábado o domingo que no se ven ahora.</p>` : ''}
@@ -1326,11 +1329,11 @@ function viewAdminSchedule() {
       <button class="${tab === 'cal' ? 'active' : ''}" data-a="sched-tab" data-t="cal">📅 Calendario de la temporada</button>
       <button class="${tab === 'types' ? 'active' : ''}" data-a="sched-tab" data-t="types">Tipos de clase</button></div>
     ${tab === 'cal' ? viewSeasonCalendar() : tab === 'week' ? `
-      <div class="row between wrap" style="margin-bottom:10px"><p class="muted small" style="margin:0">El horario se repite cada semana. Pulsa en un horario para gestionar su <b>grupo fijo</b>: sus clientes tendrán plaza reservada automáticamente cada semana.</p>
+      <div class="row between wrap" style="margin-bottom:10px"><p class="muted small" style="margin:0"><b class="week-label">Esta semana: del ${weekSpan(ws)}</b>El horario se repite cada semana. Pulsa en un horario para gestionar su <b>grupo fijo</b>: sus clientes tendrán plaza reservada automáticamente cada semana.</p>
         <div class="row wrap"><button class="btn" data-a="auto-colors">🎨 Un color por turno</button>
         <button class="btn" data-a="season-all">📆 Temporada de todos los turnos</button>
         <button class="btn primary" data-a="slot-add">${icon('plus', 'width="18" height="18"')}Añadir horario</button></div></div>
-      <div class="week-grid" style="--cols:${order.length}">${order.map(w => `<div class="week-col"><h4>${DOW_LONG[w]}</h4>
+      <div class="week-grid" style="--cols:${order.length}">${order.map(w => `<div class="week-col ${dateKey(dayOf(w)) === today ? 'today' : ''}"><h4>${DOW_LONG[w]} <span class="week-date">${dayOf(w).getDate()} ${MONTHS[dayOf(w).getMonth()]}</span>${dateKey(dayOf(w)) === today ? ' <span class="week-now">Hoy</span>' : ''}</h4>
         ${db.schedule.filter(t => t.weekday === w).sort((a, b) => a.time.localeCompare(b.time)).map(t => { const ct = getClassType(t.classTypeId); return ct ? `<div class="slot clickable ${ct.hidden ? 'is-hidden' : ''}" style="--c:${slotColor(t)}" data-a="slot-open" data-id="${t.id}" title="Ver grupo fijo"><div><b>${t.time}</b> ${esc(ct.name)}${t.private ? ' 🔒' : ''}${ct.hidden ? ' 🙈' : ''}
           <div class="slot-members ${(t.members || []).length > slotCapacity(t) ? 'over' : ''}">👥 ${(t.members || []).length}/${slotCapacity(t)}${t.capacity ? ' plazas' : ''}</div>
           ${t.startDate || t.endDate || (t.visibleDays != null && t.visibleDays !== '') ? `<div class="slot-members">📆 ${seasonText(t)}${t.visibleDays != null && t.visibleDays !== '' ? ` · 👁 ${t.visibleDays} d` : ''}</div>` : ''}</div><button class="x" data-a="slot-del" data-id="${t.id}" title="Quitar">×</button></div>` : ''; }).join('') || '<div class="muted small">—</div>'}
@@ -1342,6 +1345,9 @@ function viewAdminSchedule() {
         <span class="muted small">${db.schedule.filter(t => t.classTypeId === ct.id).length} horarios/sem</span></div>`).join('')}</div>`}`;
 }
 
+const weekSpan = ws => { const we = addDays(ws, 6); return ws.getMonth() === we.getMonth()
+  ? `${ws.getDate()} al ${we.getDate()} de ${MONTHS_FULL[we.getMonth()]}`
+  : `${ws.getDate()} de ${MONTHS_FULL[ws.getMonth()]} al ${we.getDate()} de ${MONTHS_FULL[we.getMonth()]}`; };
 // Sábado y domingo en Clases (solo en el panel del administrador; a los socios se les quita en Ajustes)
 const hideWeekend = () => !!db.settings.adminHideWeekend;
 const weekendToggle = () => `<button class="silent-switch ${hideWeekend() ? '' : 'on'} wknd-switch" data-a="toggle-weekend" title="Solo cambia lo que ves tú en Clases">
