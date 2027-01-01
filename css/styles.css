@@ -694,6 +694,9 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .silent-switch.wknd-switch.on .sw i { left: 19px; }
 .week-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; min-height: 120px; }
 .week-col h4 { margin: 0 0 8px; font-size: 13px; }
+.week-date { font-weight: 500; color: var(--muted); white-space: nowrap; }
+.week-now { display: inline-block; padding: 1px 7px; border-radius: 99px; background: var(--text); color: var(--surface); font-size: 11px; }
+.week-label { display: block; margin-bottom: 4px; color: var(--text); font-size: 15px; }
 .slot { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); margin-bottom: 6px; border-left: 6px solid var(--c); }
 .slot b { font-size: 12px; }
 .slot .x { margin-left: auto; background: none; border: 0; color: var(--muted); padding: 0 2px; font-size: 15px; line-height: 1; }
