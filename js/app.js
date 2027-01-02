@@ -724,7 +724,7 @@ function openSession(id) {
       <div class="grow"><div class="sx-name">${esc(u.name)}</div><div class="sx-meta"><span class="mtag ph">Plaza del centro</span></div></div>
       ${past ? '' : `<button class="btn sm quitar" data-a="admin-unbook" data-id="${b.id}" title="Liberar la plaza">${icon('x', 'width="15" height="15"')} Liberar</button>`}
     </div>`;
-    const tags = [b.source === 'group' ? '<span class="mtag group">Grupo fijo</span>' : xOn() && extraOfBooking(b) ? '<span class="mtag xtra">🎁 Con clase extra</span>' : '<span class="mtag">Extra</span>',
+    const tags = [b.source === 'group' ? '<span class="mtag group">Grupo fijo</span>' : xOn() && extraOfBooking(b) ? '<span class="mtag xtra">🎁 Con clase extra</span>' : `<span class="mtag">${db.schedule.some(t => t.members.includes(u.id)) ? 'Cambio de turno' : 'Reserva suelta'}</span>`,
       u.paymentDue ? '<span class="mtag warn">💶 Cuota</span>' : '', u.blocked ? '<span class="mtag danger">🔒 Bloqueado</span>' : ''].join('');
     return `<div class="sx-member ${st === 'noshow' ? 'noshow' : ''}">
       <div class="avatar">${initials(u.name)}</div>
